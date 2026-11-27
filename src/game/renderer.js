@@ -1,3 +1,5 @@
+import { SpriteAnimator } from './sprites.js';
+
 const TEAM_COLORS = {
   player: { body: '#2a5bd7', edge: '#d7e6ff', glow: 'rgba(120, 190, 255, 0.62)' },
   enemy: { body: '#c23838', edge: '#ffd6d6', glow: 'rgba(255, 140, 140, 0.62)' },
@@ -9,13 +11,34 @@ function clamp(value, min, max) {
 
 /**
  * Canvas 2D рендерер. Читает визуальные поля из данных (visualId, height,
- * shadowRadius, scale), но рисует примитивы как fallback до появления спрайтов.
+ * shadowRadius, scale). Для карт с загруженным атласом рисует чиби-спрайт,
+ * для остальных (и при любой ошибке спрайт-слоя) — прежние примитивы.
  */
 export class Canvas2DRenderer {
-  constructor(canvas, world) {
+  constructor(canvas, world, { sprites = null } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.sprites = sprites || null;
+    this.animator = new SpriteAnimator(this.sprites);
+    this.spriteDebug = this.emptySpriteDebug();
+    this.frameElapsed = 0;
+    this.frameRealNow = 0;
     this.setWorld(world);
+  }
+
+  emptySpriteDebug() {
+    return {
+      sprites: 0,
+      fallback: 0,
+      ghosts: 0,
+      byId: Object.create(null),
+      states: Object.create(null),
+    };
+  }
+
+  setSprites(sprites) {
+    this.sprites = sprites || null;
+    this.animator.setLibrary(this.sprites);
   }
 
   setWorld(world) {
@@ -71,10 +94,39 @@ export class Canvas2DRenderer {
       .filter((actor) => actor.alive)
       .sort((a, b) => a.y - b.y);
 
-    for (const actor of actors) {
-      if (actor.isTower) this.drawTower(ctx, actor);
-      else if (actor.isBuilding) this.drawBuilding(ctx, actor);
-      else this.drawUnit(ctx, actor);
+    const realNow =
+      typeof performance !== 'undefined'
+        ? performance.now() / 1000
+        : Date.now() / 1000;
+    this.frameElapsed = Number.isFinite(battle.elapsed) ? battle.elapsed : 0;
+    this.frameRealNow = realNow;
+    this.spriteDebug = this.emptySpriteDebug();
+
+    if (this.animator) {
+      this.animator.beginFrame(battle, actors, {
+        realNow,
+        celebrate: Boolean(ui && ui.celebrate),
+      });
+    }
+
+    const paintList = actors.map((actor) => ({ actor, ghost: null }));
+    if (this.animator) {
+      for (const ghost of this.animator.ghosts) {
+        paintList.push({ actor: ghost.actor, ghost });
+      }
+    }
+    paintList.sort((a, b) => a.actor.y - b.actor.y);
+
+    for (const item of paintList) {
+      if (item.ghost) {
+        this.drawDeathGhost(ctx, item.ghost, realNow);
+      } else if (item.actor.isTower) {
+        this.drawTower(ctx, item.actor);
+      } else if (item.actor.isBuilding) {
+        this.drawBuilding(ctx, item.actor);
+      } else {
+        this.drawUnit(ctx, item.actor);
+      }
     }
 
     for (const projectile of battle.projectiles) {
@@ -402,7 +454,275 @@ export class Canvas2DRenderer {
     );
   }
 
+  noteSprite(actor, state) {
+    const id = actor.cardId || 'unknown';
+    this.spriteDebug.sprites += 1;
+    this.spriteDebug.byId[id] = (this.spriteDebug.byId[id] || 0) + 1;
+    this.spriteDebug.states[id] = state;
+  }
+
+  noteFallback(actor) {
+    const id = actor.cardId || 'unknown';
+    this.spriteDebug.fallback += 1;
+    this.spriteDebug.byId[id] = (this.spriteDebug.byId[id] || 0) + 1;
+    this.spriteDebug.states[id] = 'fallback';
+  }
+
+  spriteScale(actor, asset) {
+    const height = Math.max(0.3, actor.height || asset.height || 1.4);
+    return (height * this.tile) / asset.frameH;
+  }
+
+  /**
+   * Рисует кадр по пивоту у ног. Возвращает геометрию кадра для HP-бара.
+   * Тень и кольцо команды остаются векторными, как у примитивов.
+   */
+  drawSpriteBody(ctx, actor, asset, view, { lift = 0, ring = false, shadow = true, alpha = 1 } = {}) {
+    if (!this.sprites) return null;
+    const frame = this.sprites.frameFor(asset, view.state, view.time);
+    if (!frame) return null;
+
+    const { x, y } = this.worldToScreen(actor.x, actor.y);
+    const k = this.spriteScale(actor, asset);
+    const drawW = asset.frameW * k;
+    const drawH = asset.frameH * k;
+    const dx = x - asset.pivot[0] * k;
+    const dy = y - lift - asset.pivot[1] * k;
+    const air = actor.movement === 'air';
+    const shadowRadius = Math.max(
+      3,
+      (actor.shadowRadius || actor.radius || 0.3) * this.tile,
+    );
+    const opacity = clamp(alpha, 0, 1);
+
+    if (shadow) {
+      ctx.save();
+      ctx.globalAlpha *= opacity;
+      ctx.fillStyle = air ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y + 1,
+        shadowRadius * (air ? 0.7 : 1),
+        Math.max(2, shadowRadius * 0.34),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (ring) {
+      const colors = TEAM_COLORS[actor.team] || TEAM_COLORS.player;
+      ctx.save();
+      ctx.globalAlpha *= opacity;
+      ctx.strokeStyle = colors.glow;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y + 1,
+        shadowRadius * 1.05,
+        Math.max(2, shadowRadius * 0.34),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha *= opacity;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      asset.image,
+      frame.sx,
+      frame.sy,
+      asset.frameW,
+      asset.frameH,
+      dx,
+      dy,
+      drawW,
+      drawH,
+    );
+    ctx.restore();
+
+    return {
+      x,
+      y,
+      dx,
+      dy,
+      drawW,
+      drawH,
+      k,
+      air,
+      shadowRadius,
+      frame,
+    };
+  }
+
+  drawStatusRing(ctx, actor, x, y, radiusX, radiusY) {
+    if (actor.stunTimer > 0) {
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (actor.slowTimer > 0) {
+      ctx.strokeStyle = 'rgba(139, 216, 255, 0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  drawUnitSprite(ctx, unit) {
+    if (!this.sprites || !this.animator) return false;
+    const asset = this.sprites.get(unit.cardId);
+    if (!asset || !asset.ready) return false;
+
+    const view = this.animator.view(unit, this.frameElapsed, this.frameRealNow);
+    if (!view) return false;
+
+    const air = unit.movement === 'air';
+    const lift = air ? Math.min(this.tile * 0.95, unit.height * this.tile * 0.42) : 0;
+
+    ctx.save();
+    if (unit.deployTimer > 0) ctx.globalAlpha = 0.5;
+
+    const bounds = this.drawSpriteBody(ctx, unit, asset, view, {
+      lift,
+      ring: true,
+    });
+    if (!bounds) {
+      ctx.restore();
+      return false;
+    }
+
+    const centerY = bounds.dy + bounds.drawH * 0.45;
+    this.drawStatusRing(
+      ctx,
+      unit,
+      bounds.x,
+      centerY,
+      Math.max(4, bounds.drawW * 0.38),
+      Math.max(3, bounds.drawH * 0.2),
+    );
+
+    if (unit.isHero) {
+      ctx.fillStyle = '#ffd34d';
+      this.star(ctx, bounds.x, bounds.dy - 3, Math.max(3, bounds.drawW * 0.08), 5);
+    }
+
+    ctx.restore();
+    this.noteSprite(unit, view.state);
+
+    const barWidth = Math.max(
+      12,
+      Math.min(34, (unit.radius || 0.3) * this.tile * 2.2),
+    );
+    this.drawBar(
+      ctx,
+      clamp(bounds.x, barWidth / 2 + 2, this.width - barWidth / 2 - 2),
+      bounds.dy - 3,
+      barWidth,
+      unit.hp / unit.maxHp,
+      unit.team,
+      3,
+    );
+
+    return true;
+  }
+
+  drawBuildingSprite(ctx, building) {
+    if (!this.sprites || !this.animator) return false;
+    const asset = this.sprites.get(building.cardId);
+    if (!asset || !asset.ready) return false;
+
+    const view = this.animator.view(
+      building,
+      this.frameElapsed,
+      this.frameRealNow,
+    );
+    if (!view) return false;
+
+    ctx.save();
+    if (building.deployTimer > 0) ctx.globalAlpha = 0.5;
+
+    const bounds = this.drawSpriteBody(ctx, building, asset, view, {
+      ring: false,
+    });
+    if (!bounds) {
+      ctx.restore();
+      return false;
+    }
+
+    const centerY = bounds.dy + bounds.drawH * 0.45;
+    this.drawStatusRing(
+      ctx,
+      building,
+      bounds.x,
+      centerY,
+      Math.max(5, bounds.drawW * 0.42),
+      Math.max(3, bounds.drawH * 0.2),
+    );
+
+    ctx.restore();
+    this.noteSprite(building, view.state);
+
+    const barWidth = Math.max(
+      18,
+      Math.min(44, (building.radius || 0.8) * this.tile * 2.2),
+    );
+    this.drawBar(
+      ctx,
+      clamp(bounds.x, barWidth / 2 + 2, this.width - barWidth / 2 - 2),
+      bounds.dy - 3,
+      barWidth,
+      building.hp / building.maxHp,
+      building.team,
+      3,
+    );
+
+    return true;
+  }
+
+  drawDeathGhost(ctx, ghost, realNow) {
+    if (!this.sprites) return;
+    const asset = this.sprites.get(ghost.cardId);
+    if (!asset || !asset.ready) return;
+
+    const age = Math.max(0, realNow - ghost.startReal);
+    const fadeStart = ghost.duration;
+    const alpha =
+      age <= fadeStart
+        ? 1
+        : clamp(1 - (age - fadeStart) / 0.15, 0, 1);
+    if (alpha <= 0) return;
+
+    const bounds = this.drawSpriteBody(
+      ctx,
+      ghost.actor,
+      asset,
+      { state: 'death', time: age },
+      { ring: false, shadow: true, alpha },
+    );
+    if (!bounds) return;
+
+    this.spriteDebug.ghosts += 1;
+    this.spriteDebug.byId[ghost.cardId] =
+      (this.spriteDebug.byId[ghost.cardId] || 0) + 1;
+    this.spriteDebug.states[ghost.cardId] = 'death';
+  }
+
   drawUnit(ctx, unit) {
+    if (this.drawUnitSprite(ctx, unit)) return;
+    this.noteFallback(unit);
+
     const { x, y } = this.worldToScreen(unit.x, unit.y);
     const colors = TEAM_COLORS[unit.team] || TEAM_COLORS.player;
     const tile = this.tile;
@@ -519,6 +839,9 @@ export class Canvas2DRenderer {
   }
 
   drawBuilding(ctx, building) {
+    if (this.drawBuildingSprite(ctx, building)) return;
+    this.noteFallback(building);
+
     const { x, y } = this.worldToScreen(building.x, building.y);
     const tile = this.tile;
     const colors = TEAM_COLORS[building.team] || TEAM_COLORS.player;

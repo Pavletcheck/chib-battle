@@ -20,7 +20,7 @@
     "color": "#1B6F78",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/knight.png",
+      "sprite": "assets/sprites/chibi/knight.png",
       "model": null,
       "height": 1.7,
       "scale": 1,
@@ -58,7 +58,7 @@
     "color": "#1B6F78",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/archer.png",
+      "sprite": "assets/sprites/chibi/archer.png",
       "model": null,
       "height": 1.5,
       "scale": 0.95,
@@ -96,7 +96,7 @@
     "color": "#E0602F",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/goblins.png",
+      "sprite": "assets/sprites/chibi/goblins.png",
       "model": null,
       "height": 1.5,
       "scale": 0.85,
@@ -359,7 +359,7 @@
     "color": "#FFC93C",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/lightning-rod.png",
+      "sprite": "assets/sprites/chibi/lightningRod.png",
       "model": null,
       "height": 2.2,
       "scale": 1.1,

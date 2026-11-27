@@ -56,6 +56,9 @@ export function makeUnit(card, team, x, y) {
     deployTimer: card.deployTime || 0,
     alive: true,
     abilityCooldown: 0,
+    // Визуальные метки для анимации; боевые тайминги не используют их.
+    animAttackAt: Number.NEGATIVE_INFINITY,
+    animHitAt: Number.NEGATIVE_INFINITY,
     ...controlState(),
   };
 }
@@ -109,6 +112,8 @@ export function makeBuilding(card, team, x, y) {
     spawnTimer: card.spawn ? card.spawn.interval : 0,
     alive: true,
     abilityCooldown: 0,
+    animAttackAt: Number.NEGATIVE_INFINITY,
+    animHitAt: Number.NEGATIVE_INFINITY,
     ...controlState(),
   };
 }
@@ -144,6 +149,8 @@ export function makeTower(def) {
     alive: true,
     active: def.kind !== 'king',
     color: def.color || (def.team === 'player' ? '#4a90ff' : '#ff5a5a'),
+    animAttackAt: Number.NEGATIVE_INFINITY,
+    animHitAt: Number.NEGATIVE_INFINITY,
     ...controlState(),
   };
 }

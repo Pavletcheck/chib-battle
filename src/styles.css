@@ -354,6 +354,27 @@ body {
   --role-color: #9fb8ff;
 }
 
+/* Пилотные чиби-карты: idle-кадр атласа как фоновый портрет.
+   Контент карточки (стоимость, имя, роль) остаётся поверх и читается
+   благодаря затемняющему градиенту. Остальные 8 карт не затрагиваются. */
+.card--sprite {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(8, 12, 16, 0.12) 0%,
+      rgba(8, 12, 16, 0.34) 44%,
+      rgba(8, 12, 16, 0.9) 100%
+    ),
+    var(--card-portrait) center 18% / 82% auto no-repeat,
+    linear-gradient(180deg, var(--card-color, #555), rgba(0, 0, 0, 0.78)),
+    #222;
+}
+
+.card--sprite .card-name,
+.card--sprite .card-role {
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.9);
+}
+
 .card:disabled {
   opacity: 0.42;
   filter: grayscale(0.55);

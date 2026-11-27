@@ -2,6 +2,7 @@ import { loadGameData } from './data/loadData.js';
 import { createRuntimeData } from './game/dataAdapter.js';
 import { setWorld } from './game/runtime.js';
 import { Canvas2DRenderer } from './game/renderer.js';
+import { SpriteLibrary } from './game/sprites.js';
 import { Battle } from './game/battle.js';
 import { HUD } from './ui/hud.js';
 import { createLoop } from './core/loop.js';
@@ -72,6 +73,7 @@ let renderer = null;
 let hud = null;
 let battle = null;
 let loop = null;
+let sprites = null;
 let matches = 0;
 let pointer = null;
 let customDeck = null;
@@ -151,6 +153,7 @@ function startBattle() {
       renderer.draw(battle, {
         selectedCard: hud.selectedCard(),
         pointer,
+        celebrate: Boolean(battle.ended),
       });
     },
   );
@@ -179,6 +182,9 @@ function onBattleEnd(result) {
   saveLocal(save);
   cloudSave(save);
   renderStats();
+
+  // Последний кадр: победители успевают показать win-клип, если он есть.
+  if (battle) renderer?.draw(battle, { celebrate: true });
 
   hud.showBanner(
     result.win ? 'Победа!' : result.draw ? 'Ничья' : 'Поражение',
@@ -214,7 +220,15 @@ async function boot() {
   if (playBtn) playBtn.disabled = true;
 
   try {
-    const raw = await loadGameData('./src/data/');
+    sprites = new SpriteLibrary();
+    const [raw] = await Promise.all([
+      loadGameData('./src/data/'),
+      // Ошибка спрайтов не должна останавливать игру: остаётся primitive fallback.
+      sprites.load().catch((error) => {
+        console.warn('Спрайты недоступны, используется fallback:', error);
+        return null;
+      }),
+    ]);
     world = createRuntimeData(raw);
     setWorld(world);
   } catch (error) {
@@ -222,7 +236,7 @@ async function boot() {
     return;
   }
 
-  renderer = new Canvas2DRenderer(canvas, world);
+  renderer = new Canvas2DRenderer(canvas, world, { sprites });
   hud = new HUD({
     handEl: document.getElementById('hand'),
     elixirFill: document.getElementById('elixir-fill'),
@@ -241,6 +255,7 @@ async function boot() {
     resumeButtonEl: document.getElementById('resume-btn'),
     pauseMenuButtonEl: document.getElementById('pause-menu-btn'),
     deckButtonEl: document.getElementById('deck-btn'),
+    sprites,
     onRestart: () => startBattle(),
     onTogglePause: () => setPaused(!paused),
     onExit: () => returnToMenu(),
@@ -306,6 +321,9 @@ async function boot() {
       },
       hud,
       renderer,
+      get sprites() {
+        return sprites;
+      },
       startBattle,
       setPaused,
       pause: () => setPaused(true),

@@ -472,6 +472,9 @@ export class Battle {
   }
 
   attack(source, target) {
+    // Только визуальная метка: рендерер играет клип attack, тайминги боя не меняются.
+    source.animAttackAt = this.elapsed;
+
     if (source.projectile) {
       this.projectiles.push(
         makeProjectile(source, target, {
@@ -623,6 +626,8 @@ export class Battle {
   damage(target, amount, source = null) {
     if (!target.alive || amount <= 0) return;
 
+    // Визуальная метка для клипа hit; урон и таймеры ниже не затронуты.
+    target.animHitAt = this.elapsed;
     target.hp -= amount;
     this.addEffect({
       kind: 'damage',

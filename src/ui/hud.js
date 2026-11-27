@@ -78,6 +78,7 @@ export class HUD {
     resumeButtonEl,
     pauseMenuButtonEl,
     deckButtonEl,
+    sprites,
     onRestart,
     onHeroAbility,
     onTogglePause,
@@ -100,6 +101,7 @@ export class HUD {
     this.resumeButtonEl = resumeButtonEl;
     this.pauseMenuButtonEl = pauseMenuButtonEl;
     this.deckButtonEl = deckButtonEl;
+    this.sprites = sprites || null;
     this.pauseIconEl = pauseButtonEl?.querySelector('.pause-icon') || null;
     this.onRestart = onRestart;
     this.onHeroAbility = onHeroAbility;
@@ -221,6 +223,15 @@ export class HUD {
           `${name}, ${card.typeLabel}, ${sparkLabel(card.cost)}, цель: ${this.roleLabel(card)}`,
         );
         button.title = `${name}. ${card.description || ''}`.trim();
+        // Пилотные карты получают idle-кадр атласа как фоновый портрет.
+        // Остальные 8 карт сохраняют иконку типа и цветную подложку.
+        if (this.sprites?.has(card.id)) {
+          const portrait = this.sprites.portraitDataUrl(card.id, 64);
+          if (portrait) {
+            button.classList.add('card--sprite');
+            button.style.setProperty('--card-portrait', `url("${portrait}")`);
+          }
+        }
         // Длинные имена («Генератор») на 640×360 чуть уже колонки: отдельный
         // класс уменьшает кегль и трекинг, не затрагивая остальные 11 имён.
         const nameClass = name.length >= 9 ? 'card-name card-name--long' : 'card-name';

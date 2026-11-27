@@ -1,0 +1,94 @@
+{
+  "version": "chibi-runtime-1.0.0",
+  "generated": "2026-11-27",
+  "source": "assets/models/chibi/manifest.json",
+  "note": "Runtime-only sprite subset for the web build. No .blend/.glb, previews or source manifest paths are referenced from here. Asset ids are stable; display names live in the game data layer.",
+  "pivot": "feet at (pivot[0], pivot[1]) inside every frame",
+  "fps": 30,
+  "assets": [
+    {
+      "id": "knight",
+      "kind": "character",
+      "height": 1.7,
+      "file": "knight.png",
+      "frameW": 96,
+      "frameH": 96,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 576,
+      "atlasHeight": 576,
+      "pivot": [48, 92],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "archer",
+      "kind": "character",
+      "height": 1.425,
+      "file": "archer.png",
+      "frameW": 96,
+      "frameH": 96,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 576,
+      "atlasHeight": 576,
+      "pivot": [48, 92],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "goblins",
+      "kind": "character",
+      "height": 1.275,
+      "file": "goblins.png",
+      "frameW": 96,
+      "frameH": 96,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 576,
+      "atlasHeight": 576,
+      "pivot": [48, 92],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.3333, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "lightningRod",
+      "kind": "building",
+      "height": 2.42,
+      "file": "lightningRod.png",
+      "frameW": 160,
+      "frameH": 160,
+      "columns": 6,
+      "rows": 4,
+      "atlasWidth": 960,
+      "atlasHeight": 640,
+      "pivot": [80, 156],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null },
+        { "name": "walk", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null, "alias": "idle" },
+        { "name": "attack", "row": 1, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 2, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 3, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null, "alias": "idle" }
+      ]
+    }
+  ]
+}
