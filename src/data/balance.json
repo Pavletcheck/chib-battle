@@ -1,0 +1,66 @@
+{
+  "version": "0.3.0",
+  "orientation": "landscape",
+  "aspectRatio": "16:9",
+  "render": {
+    "mode": "2d",
+    "artStyle": "anime-chibi",
+    "tileSize": 20,
+    "camera": "orthographic",
+    "toonShading3d": true
+  },
+  "match": {
+    "regularDuration": 180,
+    "overtimeDuration": 120,
+    "deckSize": 8,
+    "handSize": 4,
+    "starterDeck": [
+      "knight",
+      "archer",
+      "goblins",
+      "giant",
+      "glasswing",
+      "riveter",
+      "saltSquall",
+      "lightningRod"
+    ]
+  },
+  "elixir": {
+    "start": 5,
+    "max": 10,
+    "perSecond": 0.35714285714285715,
+    "doubleAt": 120,
+    "tripleAt": 240
+  },
+  "towers": {
+    "king": {
+      "hp": 2400,
+      "damage": 60,
+      "hitSpeed": 1.0,
+      "range": 7.0,
+      "radius": 1.35
+    },
+    "princess": {
+      "hp": 1400,
+      "damage": 50,
+      "hitSpeed": 0.8,
+      "range": 7.5,
+      "radius": 1.0
+    }
+  },
+  "ai": {
+    "initialTimer": 2.5,
+    "actionIntervalMin": 1.2,
+    "actionIntervalMax": 3.4,
+    "retryDelay": 0.5,
+    "threatLineX": 11,
+    "attackX": 19.5,
+    "defendX": 20.5,
+    "defendClampYMin": 2.5,
+    "defendClampYMax": 15.5,
+    "bridgeYs": [
+      3.5,
+      14.5
+    ]
+  }
+}

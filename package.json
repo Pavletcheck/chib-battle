@@ -1,0 +1,10 @@
+{
+  "name": "chib-battle",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Учебный 2D lane battler для Яндекс Игр",
+  "scripts": {
+    "start": "python -m http.server 8000"
+  }
+}

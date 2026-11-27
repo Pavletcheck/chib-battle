@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CHIB Battle">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#243244"/>
+      <stop offset="1" stop-color="#0a0f14"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <path d="M32 8 42 24 32 40 22 24Z" fill="#f2f7ff" stroke="#9fc9ff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M32 14 37 24 32 34 27 24Z" fill="#c7e3ff" opacity="0.75"/>
+  <path d="M44 30 30 52 33 40 24 38 38 18 35 31 44 30Z" fill="#ffd34d" stroke="#8a5f00" stroke-width="2" stroke-linejoin="round"/>
+</svg>

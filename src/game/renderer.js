@@ -1,0 +1,624 @@
+const TEAM_COLORS = {
+  player: { body: '#2a5bd7', edge: '#d7e6ff', glow: 'rgba(120, 190, 255, 0.62)' },
+  enemy: { body: '#c23838', edge: '#ffd6d6', glow: 'rgba(255, 140, 140, 0.62)' },
+};
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * Canvas 2D рендерер. Читает визуальные поля из данных (visualId, height,
+ * shadowRadius, scale), но рисует примитивы как fallback до появления спрайтов.
+ */
+export class Canvas2DRenderer {
+  constructor(canvas, world) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.setWorld(world);
+  }
+
+  setWorld(world) {
+    this.world = world;
+    this.arena = world.arena;
+    this.tile = world.arena.tilePixels || world.render.tileSize || 20;
+    this.width = this.arena.width * this.tile;
+    this.height = this.arena.height * this.tile;
+    this.dpr = 1;
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = dpr;
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+
+    const ctx = this.ctx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    return { width: this.width, height: this.height, dpr };
+  }
+
+  worldToScreen(x, y) {
+    return { x: x * this.tile, y: y * this.tile };
+  }
+
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: 0, y: 0 };
+
+    return {
+      x: ((clientX - rect.left) / rect.width) * this.arena.width,
+      y: ((clientY - rect.top) / rect.height) * this.arena.height,
+    };
+  }
+
+  draw(battle, ui = {}) {
+    const ctx = this.ctx;
+    const world = battle.world || this.world;
+    if (world && world !== this.world) this.setWorld(world);
+
+    ctx.clearRect(0, 0, this.width, this.height);
+    this.drawGround(ctx);
+    this.drawRiver(ctx);
+    this.drawZones(ctx, battle);
+    this.drawDeployPreview(ctx, battle, ui);
+    this.drawPendingSpells(ctx, battle);
+
+    const actors = [...battle.towers, ...battle.units]
+      .filter((actor) => actor.alive)
+      .sort((a, b) => a.y - b.y);
+
+    for (const actor of actors) {
+      if (actor.isTower) this.drawTower(ctx, actor);
+      else if (actor.isBuilding) this.drawBuilding(ctx, actor);
+      else this.drawUnit(ctx, actor);
+    }
+
+    for (const projectile of battle.projectiles) {
+      this.drawProjectile(ctx, projectile);
+    }
+
+    for (const effect of battle.effects) {
+      this.drawEffect(ctx, effect);
+    }
+  }
+
+  drawGround(ctx) {
+    const arena = this.arena;
+    const tile = this.tile;
+
+    for (let row = 0; row < arena.height; row += 1) {
+      ctx.fillStyle = row % 2 === 0 ? '#2e7a38' : '#2b7335';
+      ctx.fillRect(0, row * tile, this.width, tile);
+    }
+
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x <= arena.width; x += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x * tile, 0);
+      ctx.lineTo(x * tile, this.height);
+      ctx.stroke();
+    }
+
+    for (let y = 0; y <= arena.height; y += 1) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * tile);
+      ctx.lineTo(this.width, y * tile);
+      ctx.stroke();
+    }
+
+    // Тёплые пятна соли — лёгкий намёк на чиби-фон без ассетов.
+    ctx.fillStyle = 'rgba(247, 241, 227, 0.05)';
+    for (let i = 0; i < 18; i += 1) {
+      const px = ((i * 97) % (arena.width * 10)) / 10;
+      const py = ((i * 61) % (arena.height * 10)) / 10;
+      ctx.beginPath();
+      ctx.ellipse(px * tile, py * tile, tile * 0.7, tile * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawRiver(ctx) {
+    const arena = this.arena;
+    const tile = this.tile;
+    const centerX = arena.riverX * tile;
+    const riverWidth = Math.max(tile * 0.8, arena.riverWidth * tile);
+    const left = centerX - riverWidth / 2;
+
+    ctx.fillStyle = '#26658f';
+    ctx.fillRect(left, 0, riverWidth, this.height);
+
+    ctx.fillStyle = 'rgba(120, 210, 255, 0.18)';
+    ctx.fillRect(left, 0, 4, this.height);
+    ctx.fillRect(left + riverWidth - 4, 0, 4, this.height);
+
+    for (const bridge of arena.bridges) {
+      const bx = bridge.x * tile;
+      const by = bridge.y * tile;
+      const bridgeWidth = bridge.width * tile;
+      const bridgeHeight = bridge.height * tile;
+
+      ctx.fillStyle = '#8a6a3d';
+      ctx.fillRect(bx - bridgeWidth / 2, by - bridgeHeight / 2, bridgeWidth, bridgeHeight);
+
+      ctx.strokeStyle = 'rgba(58, 38, 18, 0.55)';
+      ctx.lineWidth = 1;
+      for (let gy = by - bridgeHeight / 2 + 5; gy < by + bridgeHeight / 2; gy += 6) {
+        ctx.beginPath();
+        ctx.moveTo(bx - bridgeWidth / 2 + 2, gy);
+        ctx.lineTo(bx + bridgeWidth / 2 - 2, gy);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillRect(bx - bridgeWidth / 2, by - bridgeHeight / 2, 3, bridgeHeight);
+    }
+  }
+
+  drawZones(ctx, battle) {
+    for (const zone of battle.zones) {
+      const p = this.worldToScreen(zone.x, zone.y);
+      const r = zone.radius * this.tile;
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = zone.color || '#8bd8ff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = zone.color || '#8bd8ff';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawDeployPreview(ctx, battle, ui) {
+    const card = ui.selectedCard;
+    if (!card) return;
+
+    const arena = this.arena;
+    const tile = this.tile;
+
+    if (card.type === 'spell') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 211, 77, 0.5)';
+      ctx.setLineDash([8, 7]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, this.width - 4, this.height - 4);
+      ctx.restore();
+    } else {
+      const rects = battle.getDeployRects('player');
+      for (const rect of rects) {
+        const x = rect.xMin * tile;
+        const y = rect.yMin * tile;
+        const width = (rect.xMax - rect.xMin) * tile;
+        const height = (rect.yMax - rect.yMin) * tile;
+
+        ctx.fillStyle = rect.id === 'base'
+          ? 'rgba(255, 255, 255, 0.07)'
+          : 'rgba(255, 211, 77, 0.1)';
+        ctx.fillRect(x, y, width, height);
+
+        ctx.strokeStyle = rect.id === 'base'
+          ? 'rgba(255, 255, 255, 0.32)'
+          : 'rgba(255, 211, 77, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+        ctx.setLineDash([]);
+      }
+    }
+
+    if (!ui.pointer) return;
+    const check = battle.canPlayCard('player', card, ui.pointer.x, ui.pointer.y);
+    const p = this.worldToScreen(ui.pointer.x, ui.pointer.y);
+    const radius = Math.max(0.25, card.radius) * tile;
+
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = check.ok ? 'rgba(87, 211, 107, 0.22)' : 'rgba(255, 90, 90, 0.2)';
+    ctx.strokeStyle = check.ok ? '#57d36b' : '#ff6b6b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawPendingSpells(ctx, battle) {
+    for (const cast of battle.pendingSpells) {
+      const p = this.worldToScreen(cast.x, cast.y);
+      const radius = cast.radius * this.tile;
+      const progress =
+        cast.total > 0 ? clamp(1 - cast.delay / cast.total, 0, 1) : 1;
+      const color = cast.card?.color || '#ffd34d';
+
+      ctx.save();
+      ctx.globalAlpha = 0.16 + progress * 0.18;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius * progress, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawProjectile(ctx, projectile) {
+    const p = this.worldToScreen(projectile.x, projectile.y);
+    ctx.save();
+    ctx.fillStyle = projectile.color || '#fff';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawEffect(ctx, effect) {
+    const p = this.worldToScreen(effect.x, effect.y);
+    const maxLife = effect.kind === 'ability' || effect.kind === 'spell' ? 0.8 : 0.5;
+    const alpha = clamp(effect.t / maxLife, 0, 1);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = effect.color || '#fff';
+    ctx.fillStyle = effect.color || '#fff';
+
+    if (effect.kind === 'spell' || effect.kind === 'ability') {
+      const radius = (effect.radius || 1) * this.tile;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = alpha * 0.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius * (1 - alpha * 0.35), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = alpha * 0.16;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (effect.kind === 'elixir') {
+      ctx.fillStyle = '#ffd34d';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('+1', p.x, p.y - 8 * (1 - alpha) - 6);
+    } else if (effect.kind === 'death' || effect.kind === 'expire') {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, (effect.radius || 0.5) * this.tile * (1.6 - alpha * 0.6), 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3 + (1 - alpha) * 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawTower(ctx, tower) {
+    const { x, y } = this.worldToScreen(tower.x, tower.y);
+    const r = tower.radius * this.tile;
+    const colors = TEAM_COLORS[tower.team] || TEAM_COLORS.player;
+    const facing = tower.team === 'player' ? 1 : -1;
+    const lift = tower.towerKind === 'king' ? r * 0.22 : r * 0.16;
+
+    ctx.save();
+    if (!tower.active) ctx.globalAlpha = 0.72;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.62, tower.shadowRadius * this.tile, r * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Основание.
+    ctx.fillStyle = colors.body;
+    ctx.strokeStyle = colors.edge;
+    ctx.lineWidth = 2;
+
+    if (tower.towerKind === 'king') {
+      this.roundRect(ctx, x - r * 0.86, y - r * 0.86 - lift, r * 1.72, r * 1.72, r * 0.28);
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y - lift, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Башенка/ствол смотрит к реке.
+    ctx.save();
+    ctx.translate(x, y - lift);
+    ctx.rotate(facing > 0 ? 0 : Math.PI);
+    ctx.fillStyle = colors.edge;
+    this.roundRect(ctx, r * 0.3, -r * 0.3, r * 0.82, r * 0.6, r * 0.16);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    this.roundRect(ctx, r * 0.42, -r * 0.18, r * 0.32, r * 0.36, r * 0.1);
+    ctx.fill();
+    ctx.restore();
+
+    // Метка башни: корона у Сердца, фонарь у маяка.
+    if (tower.towerKind === 'king') {
+      ctx.fillStyle = '#ffd34d';
+      this.star(ctx, x, y - lift - r * 0.98, r * 0.28, 5);
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath();
+      ctx.arc(x, y - lift - r * 0.7, r * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!tower.active) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath();
+      ctx.arc(x, y - lift, r * 1.02, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (tower.stunTimer > 0) {
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y - lift, r * 1.1, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    const barWidth = Math.max(26, r * 2);
+    this.drawBar(
+      ctx,
+      clamp(x, barWidth / 2 + 2, this.width - barWidth / 2 - 2),
+      y - r - 10,
+      barWidth,
+      tower.hp / tower.maxHp,
+      tower.team,
+      5,
+    );
+  }
+
+  drawUnit(ctx, unit) {
+    const { x, y } = this.worldToScreen(unit.x, unit.y);
+    const colors = TEAM_COLORS[unit.team] || TEAM_COLORS.player;
+    const tile = this.tile;
+    const air = unit.movement === 'air';
+    const lift = air ? Math.min(tile * 0.95, unit.height * tile * 0.42) : 0;
+    const bodyHeight = clamp(unit.height * tile * 0.55, 7, 28);
+    const bodyWidth = clamp(unit.radius * tile * 1.9, 5, 18);
+    const headRadius = Math.max(3, bodyWidth * 0.42);
+    const shadowRadius = Math.max(3, (unit.shadowRadius || unit.radius) * tile);
+
+    ctx.save();
+    if (unit.deployTimer > 0) ctx.globalAlpha = 0.5;
+
+    // Тень на земле; у воздуха — меньше и чуть в стороне.
+    ctx.fillStyle = air ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(
+      x,
+      y + 1,
+      shadowRadius * (air ? 0.7 : 1),
+      Math.max(2, shadowRadius * 0.34),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+
+    // Командное кольцо у стоп.
+    ctx.strokeStyle = colors.glow;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, shadowRadius * 0.86, Math.max(2, shadowRadius * 0.3), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const bodyBottom = y - lift;
+    const bodyCenter = bodyBottom - bodyHeight * 0.42;
+    const headY = bodyBottom - bodyHeight * 0.92;
+
+    if (air) {
+      // Крылья-витражи Дрона: два треугольника.
+      ctx.fillStyle = 'rgba(180, 235, 255, 0.45)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dir * bodyWidth * 0.35, bodyCenter);
+        ctx.lineTo(x + dir * bodyWidth * 1.45, bodyCenter - bodyHeight * 0.35);
+        ctx.lineTo(x + dir * bodyWidth * 1.05, bodyCenter + bodyHeight * 0.18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Тело.
+    ctx.fillStyle = unit.color || colors.body;
+    ctx.strokeStyle = colors.edge;
+    ctx.lineWidth = 1.5;
+    this.roundRect(
+      ctx,
+      x - bodyWidth / 2,
+      bodyCenter - bodyHeight * 0.35,
+      bodyWidth,
+      bodyHeight * 0.72,
+      bodyWidth * 0.32,
+    );
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова чиби.
+    ctx.fillStyle = unit.color || colors.body;
+    ctx.beginPath();
+    ctx.arc(x, headY, headRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.arc(x - headRadius * 0.32, headY - headRadius * 0.12, Math.max(0.8, headRadius * 0.18), 0, Math.PI * 2);
+    ctx.arc(x + headRadius * 0.32, headY - headRadius * 0.12, Math.max(0.8, headRadius * 0.18), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (unit.isHero) {
+      ctx.fillStyle = '#ffd34d';
+      this.star(ctx, x, headY - headRadius - 5, Math.max(3, headRadius * 0.7), 5);
+    }
+
+    if (unit.stunTimer > 0) {
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, bodyCenter, bodyWidth * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (unit.slowTimer > 0) {
+      ctx.strokeStyle = 'rgba(139, 216, 255, 0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, bodyCenter, bodyWidth * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    const barWidth = Math.max(14, bodyWidth * 1.8);
+    this.drawBar(
+      ctx,
+      clamp(x, barWidth / 2 + 2, this.width - barWidth / 2 - 2),
+      headY - headRadius - (unit.isHero ? 12 : 8),
+      barWidth,
+      unit.hp / unit.maxHp,
+      unit.team,
+      3,
+    );
+  }
+
+  drawBuilding(ctx, building) {
+    const { x, y } = this.worldToScreen(building.x, building.y);
+    const tile = this.tile;
+    const colors = TEAM_COLORS[building.team] || TEAM_COLORS.player;
+    const width = Math.max(10, building.radius * tile * 1.6);
+    const height = clamp(building.height * tile * 0.55, 10, 32);
+
+    ctx.save();
+    if (building.deployTimer > 0) ctx.globalAlpha = 0.5;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, Math.max(5, building.shadowRadius * tile), Math.max(2, width * 0.24), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Основание.
+    ctx.fillStyle = building.color || colors.body;
+    ctx.strokeStyle = colors.edge;
+    ctx.lineWidth = 1.5;
+    this.roundRect(ctx, x - width / 2, y - height * 0.55, width, height * 0.62, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Крыша/мачта.
+    ctx.fillStyle = colors.body;
+    ctx.beginPath();
+    ctx.moveTo(x - width * 0.58, y - height * 0.52);
+    ctx.lineTo(x, y - height * 1.02);
+    ctx.lineTo(x + width * 0.58, y - height * 0.52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    if (building.generate) {
+      const pulse = 0.65 + Math.sin(performance.now() / 260) * 0.2;
+      ctx.fillStyle = `rgba(255, 211, 77, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(x, y - height * 0.25, Math.max(2.5, width * 0.18), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.beginPath();
+      ctx.arc(x, y - height * 0.56, Math.max(1.5, width * 0.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (building.stunTimer > 0) {
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y - height * 0.35, width * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    const barWidth = Math.max(18, width * 1.4);
+    this.drawBar(
+      ctx,
+      clamp(x, barWidth / 2 + 2, this.width - barWidth / 2 - 2),
+      y - height * 1.1 - 8,
+      barWidth,
+      building.hp / building.maxHp,
+      building.team,
+      3,
+    );
+  }
+
+  drawBar(ctx, x, y, width, ratio, team, height) {
+    const clamped = clamp(ratio, 0, 1);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.fillRect(x - width / 2 - 1, y - 1, width + 2, height + 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillRect(x - width / 2, y, width, height);
+    ctx.fillStyle = team === 'player' ? '#57d36b' : '#ff6b6b';
+    ctx.fillRect(x - width / 2, y, width * clamped, height);
+  }
+
+  star(ctx, x, y, radius, points) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i += 1) {
+      const r = i % 2 === 0 ? radius : radius * 0.45;
+      const angle = (Math.PI / points) * i - Math.PI / 2;
+      const px = x + Math.cos(angle) * r;
+      const py = y + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  roundRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + width, y, x + width, y + height, r);
+    ctx.arcTo(x + width, y + height, x, y + height, r);
+    ctx.arcTo(x, y + height, x, y, r);
+    ctx.arcTo(x, y, x + width, y, r);
+    ctx.closePath();
+  }
+}

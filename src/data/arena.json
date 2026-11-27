@@ -1,0 +1,108 @@
+{
+  "version": "0.3.0",
+  "width": 32,
+  "height": 18,
+  "tilePixels": 20,
+  "river": {
+    "x": 16,
+    "width": 1,
+    "bankOffset": 1.4
+  },
+  "bridges": [
+    {
+      "id": "top",
+      "x": 16,
+      "y": 3.5,
+      "width": 1.1,
+      "height": 1.9
+    },
+    {
+      "id": "bottom",
+      "x": 16,
+      "y": 14.5,
+      "width": 1.1,
+      "height": 1.9
+    }
+  ],
+  "deployZone": {
+    "team": "player",
+    "xMin": 1,
+    "xMax": 15,
+    "yMin": 1,
+    "yMax": 17
+  },
+  "towers": [
+    {
+      "id": "enemy-king",
+      "team": "enemy",
+      "kind": "king",
+      "x": 26.5,
+      "y": 9,
+      "hp": 2400,
+      "damage": 60,
+      "hitSpeed": 1.0,
+      "range": 7.0,
+      "radius": 1.35
+    },
+    {
+      "id": "enemy-princess-top",
+      "team": "enemy",
+      "kind": "princess",
+      "x": 22.7,
+      "y": 3.5,
+      "hp": 1400,
+      "damage": 50,
+      "hitSpeed": 0.8,
+      "range": 7.5,
+      "radius": 1.0
+    },
+    {
+      "id": "enemy-princess-bottom",
+      "team": "enemy",
+      "kind": "princess",
+      "x": 22.7,
+      "y": 14.5,
+      "hp": 1400,
+      "damage": 50,
+      "hitSpeed": 0.8,
+      "range": 7.5,
+      "radius": 1.0
+    },
+    {
+      "id": "player-king",
+      "team": "player",
+      "kind": "king",
+      "x": 5.5,
+      "y": 9,
+      "hp": 2400,
+      "damage": 60,
+      "hitSpeed": 1.0,
+      "range": 7.0,
+      "radius": 1.35
+    },
+    {
+      "id": "player-princess-top",
+      "team": "player",
+      "kind": "princess",
+      "x": 9.3,
+      "y": 3.5,
+      "hp": 1400,
+      "damage": 50,
+      "hitSpeed": 0.8,
+      "range": 7.5,
+      "radius": 1.0
+    },
+    {
+      "id": "player-princess-bottom",
+      "team": "player",
+      "kind": "princess",
+      "x": 9.3,
+      "y": 14.5,
+      "hp": 1400,
+      "damage": 50,
+      "hitSpeed": 0.8,
+      "range": 7.5,
+      "radius": 1.0
+    }
+  ]
+}

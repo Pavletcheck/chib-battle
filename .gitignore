@@ -1,0 +1,15 @@
+# Internal research archive — not part of the build.
+REF/
+
+# Work-in-progress 3D pipeline, not shipped to the web build.
+assets/models/
+tools/blender/
+
+node_modules/
+dist/
+build/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

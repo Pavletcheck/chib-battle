@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#101418" />
+  <meta name="description" content="«CHIB Battle» — учебный карточный lane-баттлер для Яндекс Игр." />
+  <title>CHIB Battle — прототип</title>
+  <link rel="icon" type="image/svg+xml" href="assets/ui/favicon.svg" />
+  <link rel="stylesheet" href="src/styles.css" />
+  <!-- SDK Яндекса подключается динамически из src/platform/yandex.js.
+       Локально (вне iframe) игра работает в mock-режиме без ошибок в консоли. -->
+</head>
+<body>
+  <div id="app">
+    <div id="stage">
+      <canvas id="game" width="640" height="360" role="img" aria-label="Арена 32 на 18 тайлов: игрок слева, враг справа"></canvas>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+
+      <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="pause-card">
+          <h2 id="pause-title">Пауза</h2>
+          <p>Бой и таймер остановлены</p>
+          <div class="pause-actions">
+            <button id="resume-btn" class="primary" type="button">Продолжить</button>
+            <button id="pause-menu-btn" class="secondary" type="button">В меню</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="banner" class="hidden">
+        <h2 id="banner-title">Победа!</h2>
+        <p id="banner-sub"></p>
+        <div class="banner-actions">
+          <button id="again-btn" class="primary" type="button">Ещё бой</button>
+          <button id="deck-btn" class="secondary" type="button">Колода</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bottom" aria-label="Панель боя">
+      <div id="match-info">
+        <div id="timer" aria-live="polite">3:00</div>
+        <button id="pause-btn" class="pause-btn" type="button" aria-label="Пауза" title="Пауза" aria-pressed="false">
+          <span class="pause-icon" aria-hidden="true">❚❚</span>
+        </button>
+        <div class="crowns-row">
+          <div id="player-crowns" class="crowns" aria-label="Короны игрока">0 👑</div>
+          <span class="crowns-sep">:</span>
+          <div id="enemy-crowns" class="crowns" aria-label="Короны врага">👑 0</div>
+        </div>
+      </div>
+
+      <div id="elixir" aria-label="Эликсир">
+        <div id="elixir-fill"></div>
+        <span id="elixir-text">5</span>
+      </div>
+
+      <div id="hand-wrap">
+        <div id="hand" aria-label="Карты в руке"></div>
+        <div id="next-card" aria-live="polite">Далее: —</div>
+      </div>
+
+      <button id="hero-ability" class="ability no-hero" type="button" aria-label="Способность героя" title="Герой не развёрнут">★</button>
+    </div>
+
+    <div id="loading" class="screen">
+      <div class="menu-card loading-card">
+        <h1>CHIB BATTLE</h1>
+        <p class="subtitle">Загрузка данных боя…</p>
+        <div class="loading-bar" aria-hidden="true"><div></div></div>
+        <p class="hint">cards.json · balance.json · arena.json</p>
+      </div>
+    </div>
+
+    <div id="load-error" class="screen hidden" role="alert">
+      <div class="menu-card error-card">
+        <h2>Не удалось загрузить данные</h2>
+        <p id="load-error-text" class="error-text"></p>
+        <button id="retry-btn" class="primary" type="button">Повторить</button>
+        <p class="hint">Проверьте, что сервер запущен и файлы src/data/*.json доступны.</p>
+      </div>
+    </div>
+
+    <div id="menu" class="screen hidden">
+      <div class="menu-card">
+        <h1>CHIB BATTLE</h1>
+        <p id="menu-subtitle" class="subtitle">Landscape 16:9 · 12 карт · бот.</p>
+        <div class="deck-row">
+          <label for="deck-select">Колода</label>
+          <select id="deck-select">
+            <option value="starter">Стартовая (8 из данных)</option>
+            <option value="heroSpells">Герой и магия (8)</option>
+          </select>
+        </div>
+        <button id="play-btn" class="primary" type="button">В бой</button>
+        <div id="stats" class="stats"></div>
+        <p class="hint">Выбери карту внизу и коснись своей половины арены. Заклинание ставится в любую точку. Земные юниты переходят разлом только по мостам.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotate-hint" role="status">
+    <div class="rotate-card">
+      <span class="rotate-icon" aria-hidden="true">⟳</span>
+      <p>Поверните устройство горизонтально</p>
+      <small>Игра рассчитана на landscape 16:9</small>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

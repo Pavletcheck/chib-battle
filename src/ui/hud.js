@@ -1,0 +1,374 @@
+/**
+ * HUD: рука 4 из 8, следующая карта, эликсир, таймер, короны,
+ * кнопка способности героя и короткие сообщения об ошибках постановки.
+ * Карты читаются из runtime-модели боя, а не из захардкоженного списка.
+ */
+const ROLE_META = Object.freeze({
+  ground: { key: 'ground', icon: '⬟', label: 'земля' },
+  air: { key: 'air', icon: '△', label: 'воздух' },
+  all: { key: 'all', icon: '✦', label: 'все' },
+  buildings: { key: 'buildings', icon: '▣', label: 'здания' },
+  spell: { key: 'spell', icon: '◎', label: 'зона' },
+  generate: { key: 'generate', icon: '◆', label: 'эликсир' },
+  defense: { key: 'defense', icon: '⬢', label: 'защита' },
+});
+
+/** Утверждённые отображаемые имена карт: одинаковы на карточке, в title и aria-label. */
+const DISPLAY_NAMES = Object.freeze({
+  knight: 'Блок',
+  archer: 'Оптика',
+  goblins: 'Трио',
+  giant: 'Слэм',
+  glasswing: 'Дрон',
+  riveter: 'Молот',
+  saltSquall: 'Пульс',
+  thunderstrike: 'Импакт',
+  saltVeil: 'Глитч',
+  lightningRod: 'Турель',
+  saltWell: 'Генератор',
+  lighthouseKeeper: 'Тренер',
+});
+
+function pluralRu(count, one, few, many) {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return many;
+  if (last > 1 && last < 5) return few;
+  if (last === 1) return one;
+  return many;
+}
+
+function sparkLabel(count) {
+  return `${count} ${pluralRu(count, 'искра', 'искры', 'искр')}`;
+}
+
+function displayCardName(card) {
+  return DISPLAY_NAMES[card.id] || card.name;
+}
+
+function roleMeta(card) {
+  if (card.type === 'spell') {
+    return { ...ROLE_META.spell, label: `зона ${card.radius}` };
+  }
+  if (card.type === 'building') {
+    return card.generate ? ROLE_META.generate : ROLE_META.defense;
+  }
+  if (card.targets === 'buildings') return ROLE_META.buildings;
+  if (card.targets === 'air') return ROLE_META.air;
+  if (card.targets === 'ground+air') return ROLE_META.all;
+  return ROLE_META.ground;
+}
+
+export class HUD {
+  constructor({
+    handEl,
+    elixirFill,
+    elixirText,
+    timerEl,
+    playerCrownsEl,
+    enemyCrownsEl,
+    bannerEl,
+    bannerTitleEl,
+    bannerSubEl,
+    nextCardEl,
+    heroAbilityEl,
+    toastEl,
+    pauseButtonEl,
+    pauseOverlayEl,
+    resumeButtonEl,
+    pauseMenuButtonEl,
+    deckButtonEl,
+    onRestart,
+    onHeroAbility,
+    onTogglePause,
+    onExit,
+  }) {
+    this.handEl = handEl;
+    this.elixirFill = elixirFill;
+    this.elixirText = elixirText;
+    this.timerEl = timerEl;
+    this.playerCrownsEl = playerCrownsEl;
+    this.enemyCrownsEl = enemyCrownsEl;
+    this.bannerEl = bannerEl;
+    this.bannerTitleEl = bannerTitleEl;
+    this.bannerSubEl = bannerSubEl;
+    this.nextCardEl = nextCardEl;
+    this.heroAbilityEl = heroAbilityEl;
+    this.toastEl = toastEl;
+    this.pauseButtonEl = pauseButtonEl;
+    this.pauseOverlayEl = pauseOverlayEl;
+    this.resumeButtonEl = resumeButtonEl;
+    this.pauseMenuButtonEl = pauseMenuButtonEl;
+    this.deckButtonEl = deckButtonEl;
+    this.pauseIconEl = pauseButtonEl?.querySelector('.pause-icon') || null;
+    this.onRestart = onRestart;
+    this.onHeroAbility = onHeroAbility;
+    this.onTogglePause = onTogglePause;
+    this.onExit = onExit;
+
+    this.battle = null;
+    this.selectedIndex = null;
+    this.paused = false;
+    this.handSignature = '';
+
+    this.lastElixirPercent = -1;
+    this.lastElixirFloor = -1;
+    this.lastTimer = '';
+    this.lastOvertime = false;
+    this.lastCrowns = '';
+    this.lastHeroSignature = '';
+    this.toastTimer = 0;
+
+    document.getElementById('again-btn')?.addEventListener('click', () => {
+      this.onRestart?.();
+    });
+
+    this.deckButtonEl?.addEventListener('click', () => {
+      this.onExit?.();
+    });
+
+    this.pauseButtonEl?.addEventListener('click', () => {
+      this.onTogglePause?.();
+    });
+
+    this.resumeButtonEl?.addEventListener('click', () => {
+      this.onTogglePause?.();
+    });
+
+    this.pauseMenuButtonEl?.addEventListener('click', () => {
+      this.onExit?.();
+    });
+
+    this.heroAbilityEl?.addEventListener('click', () => {
+      if (!this.battle || this.heroAbilityEl.disabled) return;
+      this.onHeroAbility?.();
+    });
+
+    this.setPaused(false);
+  }
+
+  setBattle(battle) {
+    this.battle = battle;
+    this.selectedIndex = null;
+    this.handSignature = '';
+    this.lastElixirPercent = -1;
+    this.lastElixirFloor = -1;
+    this.lastTimer = '';
+    this.lastOvertime = false;
+    this.lastCrowns = '';
+    this.lastHeroSignature = '';
+    this.setPaused(false);
+    this.renderHand();
+  }
+
+  setPaused(paused) {
+    const active = Boolean(paused);
+    this.paused = active;
+
+    this.pauseButtonEl?.classList.toggle('paused', active);
+    this.pauseButtonEl?.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (this.pauseButtonEl) {
+      this.pauseButtonEl.setAttribute('aria-label', active ? 'Продолжить' : 'Пауза');
+      this.pauseButtonEl.title = active ? 'Продолжить' : 'Пауза';
+    }
+    if (this.pauseIconEl) this.pauseIconEl.textContent = active ? '▶' : '❚❚';
+    this.pauseOverlayEl?.classList.toggle('hidden', !active);
+
+    if (active) this.resumeButtonEl?.focus?.({ preventScroll: true });
+  }
+
+
+  selectedCard() {
+    if (!this.battle || this.selectedIndex == null) return null;
+    const id = this.battle.hand[this.selectedIndex];
+    return id ? this.battle.getCard(id) : null;
+  }
+
+  roleLabel(card) {
+    if (card.type === 'spell') return `радиус ${card.radius}`;
+    if (card.type === 'building') {
+      return card.generate ? 'эликсир' : 'защита';
+    }
+    if (card.targets === 'buildings') return 'здания';
+    if (card.targets === 'air') return 'воздух';
+    if (card.targets === 'ground+air') return 'земля+воздух';
+    return 'земля';
+  }
+
+  renderHand() {
+    if (!this.battle) return;
+
+    const signature = `${this.battle.hand.join('|')}>${this.battle.nextCardId}`;
+    if (signature !== this.handSignature) {
+      this.handSignature = signature;
+      this.handEl.innerHTML = '';
+
+      this.battle.hand.forEach((id, index) => {
+        const card = this.battle.getCard(id);
+        if (!card) return;
+
+        const meta = roleMeta(card);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'card';
+        button.dataset.index = String(index);
+        button.dataset.role = meta.key;
+        button.style.setProperty('--card-color', card.color);
+        button.setAttribute(
+          'aria-label',
+          `${displayCardName(card)}, ${card.typeLabel}, ${sparkLabel(card.cost)}, цель: ${this.roleLabel(card)}`,
+        );
+        button.title = `${displayCardName(card)}. ${card.description || ''}`.trim();
+        button.innerHTML =
+          `<span class="card-cost">${card.cost}</span>` +
+          `<span class="card-icon" aria-hidden="true">${card.typeIcon}</span>` +
+          `<span class="card-name">${displayCardName(card)}</span>` +
+          `<span class="card-role" aria-hidden="true">` +
+          `<span class="card-role-icon">${meta.icon}</span>${meta.label}</span>`;
+
+        button.addEventListener('click', () => {
+          if (button.disabled || this.paused) return;
+          this.selectedIndex = this.selectedIndex === index ? null : index;
+          this.updateStates();
+        });
+
+        this.handEl.appendChild(button);
+      });
+
+      if (this.nextCardEl) {
+        const next = this.battle.nextCardId
+          ? this.battle.getCard(this.battle.nextCardId)
+          : null;
+        this.nextCardEl.textContent = next
+          ? `Далее: ${displayCardName(next)} · ${next.cost}`
+          : 'Далее: —';
+        this.nextCardEl.dataset.type = next?.type || '';
+      }
+    }
+
+    this.updateStates();
+  }
+
+  updateStates() {
+    if (!this.battle) return;
+
+    const elixir = this.battle.elixir.player;
+    const max = this.battle.elixirMax || 10;
+    const percent = Math.max(0, Math.min(100, (elixir / max) * 100));
+    const rounded = Math.round(percent);
+    const floor = Math.floor(elixir);
+
+    if (rounded !== this.lastElixirPercent) {
+      this.lastElixirPercent = rounded;
+      this.elixirFill.style.width = `${rounded}%`;
+    }
+
+    if (floor !== this.lastElixirFloor) {
+      this.lastElixirFloor = floor;
+      this.elixirText.textContent = String(floor);
+    }
+
+    Array.from(this.handEl.children).forEach((button, index) => {
+      const id = this.battle.hand[index];
+      const card = id ? this.battle.getCard(id) : null;
+      if (!card) return;
+
+      const affordable = !this.battle.ended && card.cost <= elixir;
+      if (button.disabled === affordable) button.disabled = !affordable;
+
+      const selected = this.selectedIndex === index && affordable;
+      if (button.classList.contains('selected') !== selected) {
+        button.classList.toggle('selected', selected);
+      }
+      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+
+    if (this.selectedIndex != null) {
+      const selectedCard = this.selectedCard();
+      if (!selectedCard || selectedCard.cost > elixir || this.battle.ended) {
+        this.selectedIndex = null;
+      }
+    }
+
+    this.updateHeroAbility();
+  }
+
+  updateHeroAbility() {
+    if (!this.heroAbilityEl || !this.battle) return;
+
+    const state = this.battle.getHeroAbilityInfo('player');
+    const signature = `${state.available}|${state.ready}|${Math.ceil(state.cooldown)}|${state.ability?.cost ?? ''}|${state.reason}`;
+    if (signature === this.lastHeroSignature) return;
+    this.lastHeroSignature = signature;
+
+    this.heroAbilityEl.classList.toggle('ready', Boolean(state.ready));
+    this.heroAbilityEl.classList.toggle('no-hero', !state.available);
+    this.heroAbilityEl.disabled = !state.ready;
+
+    if (!state.available || !state.ability) {
+      this.heroAbilityEl.textContent = '★';
+      this.heroAbilityEl.title = state.reason || 'Герой не развёрнут';
+      return;
+    }
+
+    const ability = state.ability;
+    this.heroAbilityEl.textContent =
+      state.cooldown > 0 ? `⏳${Math.ceil(state.cooldown)}` : `★ ${ability.cost}`;
+    this.heroAbilityEl.title =
+      `Вспышка: ${sparkLabel(ability.cost)}, радиус ${ability.radius}, ` +
+      `КД ${ability.cooldown} с` +
+      (state.reason ? ` · ${state.reason}` : '');
+  }
+
+  clearSelection() {
+    this.selectedIndex = null;
+    this.updateStates();
+  }
+
+  showToast(message) {
+    if (!this.toastEl || !message) return;
+    this.toastEl.textContent = message;
+    this.toastEl.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.toastEl.classList.remove('show');
+    }, 1600);
+  }
+
+  update() {
+    if (!this.battle) return;
+
+    this.renderHand();
+
+    const seconds = Math.max(0, Math.ceil(this.battle.time));
+    const timerText =
+      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    if (timerText !== this.lastTimer) {
+      this.lastTimer = timerText;
+      this.timerEl.textContent = timerText;
+    }
+
+    const overtime = this.battle.phase === 'overtime';
+    if (overtime !== this.lastOvertime) {
+      this.lastOvertime = overtime;
+      this.timerEl.classList.toggle('overtime', overtime);
+    }
+
+    const crowns = `${this.battle.crowns.player}:${this.battle.crowns.enemy}`;
+    if (crowns !== this.lastCrowns) {
+      this.lastCrowns = crowns;
+      this.playerCrownsEl.textContent = `${this.battle.crowns.player} 👑`;
+      this.enemyCrownsEl.textContent = `👑 ${this.battle.crowns.enemy}`;
+    }
+  }
+
+  showBanner(title, subtitle) {
+    this.bannerTitleEl.textContent = title;
+    this.bannerSubEl.textContent = subtitle;
+    this.bannerEl.classList.remove('hidden');
+  }
+
+  hideBanner() {
+    this.bannerEl.classList.add('hidden');
+  }
+}
