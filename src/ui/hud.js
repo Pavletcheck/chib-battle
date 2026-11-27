@@ -208,21 +208,26 @@ export class HUD {
         if (!card) return;
 
         const meta = roleMeta(card);
+        const name = displayCardName(card);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'card';
         button.dataset.index = String(index);
+        button.dataset.card = card.id;
         button.dataset.role = meta.key;
         button.style.setProperty('--card-color', card.color);
         button.setAttribute(
           'aria-label',
-          `${displayCardName(card)}, ${card.typeLabel}, ${sparkLabel(card.cost)}, цель: ${this.roleLabel(card)}`,
+          `${name}, ${card.typeLabel}, ${sparkLabel(card.cost)}, цель: ${this.roleLabel(card)}`,
         );
-        button.title = `${displayCardName(card)}. ${card.description || ''}`.trim();
+        button.title = `${name}. ${card.description || ''}`.trim();
+        // Длинные имена («Генератор») на 640×360 чуть уже колонки: отдельный
+        // класс уменьшает кегль и трекинг, не затрагивая остальные 11 имён.
+        const nameClass = name.length >= 9 ? 'card-name card-name--long' : 'card-name';
         button.innerHTML =
           `<span class="card-cost">${card.cost}</span>` +
           `<span class="card-icon" aria-hidden="true">${card.typeIcon}</span>` +
-          `<span class="card-name">${displayCardName(card)}</span>` +
+          `<span class="${nameClass}">${name}</span>` +
           `<span class="card-role" aria-hidden="true">` +
           `<span class="card-role-icon">${meta.icon}</span>${meta.label}</span>`;
 

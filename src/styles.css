@@ -78,7 +78,7 @@ body {
     minmax(100px, 0.8fr)
     minmax(56px, 0.8fr)
     minmax(0, 4.6fr)
-    clamp(40px, 5vw, 58px);
+    clamp(44px, 5vw, 58px);
   gap: clamp(3px, 0.8vw, 12px);
   align-items: center;
   padding: 7px clamp(8px, 1.6vw, 18px);
@@ -263,6 +263,8 @@ body {
 }
 
 .ability {
+  width: 100%;
+  min-width: 44px;
   height: min(100%, 64px);
   align-self: center;
   display: flex;
@@ -404,6 +406,16 @@ body {
   line-height: 1.05;
   letter-spacing: -0.15px;
   padding-bottom: 2px;
+}
+
+/* «Генератор» — 9 символов без пробелов; на 640×360 не влезает в 61,66 px
+   при 11 px. Уменьшаем кегль и трекинг только для длинных имён, остальные
+   11 названий сохраняют базовый размер. overflow-wrap — страховка от
+   многоточия, если системный шрифт окажется шире. */
+.card-name--long {
+  font-size: 10.3px;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
 }
 
 .card-role {
