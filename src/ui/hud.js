@@ -102,7 +102,16 @@ export class HUD {
     this.pauseMenuButtonEl = pauseMenuButtonEl;
     this.deckButtonEl = deckButtonEl;
     this.sprites = sprites || null;
+    this.elixirMeterEl = elixirFill?.closest('#elixir') || null;
     this.pauseIconEl = pauseButtonEl?.querySelector('.pause-icon') || null;
+    this.playerCrownPips = playerCrownsEl
+      ? Array.from(playerCrownsEl.querySelectorAll('.crown-pips i'))
+      : [];
+    this.enemyCrownPips = enemyCrownsEl
+      ? Array.from(enemyCrownsEl.querySelectorAll('.crown-pips i'))
+      : [];
+    this.playerCrownValue = playerCrownsEl?.querySelector('.crown-value') || null;
+    this.enemyCrownValue = enemyCrownsEl?.querySelector('.crown-value') || null;
     this.onRestart = onRestart;
     this.onHeroAbility = onHeroAbility;
     this.onTogglePause = onTogglePause;
@@ -176,7 +185,16 @@ export class HUD {
     if (this.pauseIconEl) this.pauseIconEl.textContent = active ? '▶' : '❚❚';
     this.pauseOverlayEl?.classList.toggle('hidden', !active);
 
-    if (active) this.resumeButtonEl?.focus?.({ preventScroll: true });
+    if (active) {
+      this.resumeButtonEl?.focus?.({ preventScroll: true });
+    } else if (
+      this.resumeButtonEl &&
+      typeof document !== 'undefined' &&
+      document.activeElement === this.resumeButtonEl
+    ) {
+      // Не оставляем фокус на скрытой кнопке после возобновления.
+      this.pauseButtonEl?.focus?.({ preventScroll: true });
+    }
   }
 
 
@@ -282,6 +300,10 @@ export class HUD {
     if (floor !== this.lastElixirFloor) {
       this.lastElixirFloor = floor;
       this.elixirText.textContent = String(floor);
+      if (this.elixirMeterEl) {
+        this.elixirMeterEl.setAttribute('aria-valuenow', String(floor));
+        this.elixirMeterEl.setAttribute('aria-label', `Искры: ${floor} из ${max}`);
+      }
     }
 
     Array.from(this.handEl.children).forEach((button, index) => {
@@ -309,6 +331,25 @@ export class HUD {
     this.updateHeroAbility();
   }
 
+  /**
+   * Короны = лучи. Показываем число, три пипса-короны и словесную метку
+   * команды: состояние читается не только цветом.
+   */
+  renderCrowns(player, enemy) {
+    const max = 3;
+    const setSide = (el, pips, valueEl, count, teamLabel) => {
+      const safe = Math.max(0, Math.min(max, Number(count) || 0));
+      pips.forEach((pip, index) => {
+        pip.classList.toggle('on', index < safe);
+      });
+      if (valueEl) valueEl.textContent = String(safe);
+      el?.setAttribute('aria-label', `Короны ${teamLabel}: ${safe} из ${max}`);
+    };
+
+    setSide(this.playerCrownsEl, this.playerCrownPips, this.playerCrownValue, player, 'игрока');
+    setSide(this.enemyCrownsEl, this.enemyCrownPips, this.enemyCrownValue, enemy, 'врага');
+  }
+
   updateHeroAbility() {
     if (!this.heroAbilityEl || !this.battle) return;
 
@@ -324,6 +365,7 @@ export class HUD {
     if (!state.available || !state.ability) {
       this.heroAbilityEl.textContent = '★';
       this.heroAbilityEl.title = state.reason || 'Герой не развёрнут';
+      this.heroAbilityEl.setAttribute('aria-label', `Способность героя: ${this.heroAbilityEl.title}`);
       return;
     }
 
@@ -334,6 +376,14 @@ export class HUD {
       `Вспышка: ${sparkLabel(ability.cost)}, радиус ${ability.radius}, ` +
       `КД ${ability.cooldown} с` +
       (state.reason ? ` · ${state.reason}` : '');
+    this.heroAbilityEl.setAttribute(
+      'aria-label',
+      state.ready
+        ? `Вспышка, ${sparkLabel(ability.cost)}: активировать`
+        : state.cooldown > 0
+          ? `Вспышка перезаряжается: ${Math.ceil(state.cooldown)} с`
+          : `Вспышка недоступна: ${state.reason || 'нет условий'}`,
+    );
   }
 
   clearSelection() {
@@ -362,6 +412,7 @@ export class HUD {
     if (timerText !== this.lastTimer) {
       this.lastTimer = timerText;
       this.timerEl.textContent = timerText;
+      this.timerEl.setAttribute('aria-label', `Таймер боя: ${timerText}`);
     }
 
     const overtime = this.battle.phase === 'overtime';
@@ -373,15 +424,28 @@ export class HUD {
     const crowns = `${this.battle.crowns.player}:${this.battle.crowns.enemy}`;
     if (crowns !== this.lastCrowns) {
       this.lastCrowns = crowns;
-      this.playerCrownsEl.textContent = `${this.battle.crowns.player} 👑`;
-      this.enemyCrownsEl.textContent = `👑 ${this.battle.crowns.enemy}`;
+      this.renderCrowns(this.battle.crowns.player, this.battle.crowns.enemy);
     }
   }
 
   showBanner(title, subtitle) {
+    const normalized = String(title || '').toLowerCase();
+    const result = normalized.includes('победа')
+      ? 'win'
+      : normalized.includes('пораж')
+        ? 'loss'
+        : 'draw';
+    this.bannerEl.dataset.result = result;
+    this.bannerEl.setAttribute(
+      'aria-label',
+      `${title}. ${subtitle || ''}`.trim(),
+    );
     this.bannerTitleEl.textContent = title;
     this.bannerSubEl.textContent = subtitle;
     this.bannerEl.classList.remove('hidden');
+    this.bannerEl.classList.toggle('banner--win', result === 'win');
+    this.bannerEl.classList.toggle('banner--loss', result === 'loss');
+    this.bannerEl.classList.toggle('banner--draw', result === 'draw');
   }
 
   hideBanner() {

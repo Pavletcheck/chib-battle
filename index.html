@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#101418" />
+  <meta name="theme-color" content="#06141a" />
   <meta name="description" content="«CHIB Battle» — учебный карточный lane-баттлер для Яндекс Игр." />
   <title>CHIB Battle — прототип</title>
   <link rel="icon" type="image/svg+xml" href="assets/ui/favicon.svg" />
@@ -19,9 +19,11 @@
       <div id="toast" role="status" aria-live="polite"></div>
 
       <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <div class="pause-card">
+        <div class="pause-card chib-panel">
+          <div class="state-icon pause-icon-badge" aria-hidden="true"><span></span><span></span></div>
+          <p class="panel-kicker">Трансляция приостановлена</p>
           <h2 id="pause-title">Пауза</h2>
-          <p>Бой и таймер остановлены</p>
+          <p class="panel-note">Бой и таймер остановлены</p>
           <div class="pause-actions">
             <button id="resume-btn" class="primary" type="button">Продолжить</button>
             <button id="pause-menu-btn" class="secondary" type="button">В меню</button>
@@ -29,7 +31,9 @@
         </div>
       </div>
 
-      <div id="banner" class="hidden">
+      <div id="banner" class="hidden chib-panel" data-result="win" role="status" aria-live="assertive">
+        <div id="banner-emblem" class="banner-emblem" aria-hidden="true"></div>
+        <p class="panel-kicker">CHIB ARENA · ФИНАЛЬНЫЙ СВИСТОК</p>
         <h2 id="banner-title">Победа!</h2>
         <p id="banner-sub"></p>
         <div class="banner-actions">
@@ -40,20 +44,31 @@
     </div>
 
     <div id="bottom" aria-label="Панель боя">
-      <div id="match-info">
-        <div id="timer" aria-live="polite">3:00</div>
+      <div id="match-info" class="chib-panel">
+        <div id="timer" aria-live="polite" aria-label="Таймер боя">3:00</div>
         <button id="pause-btn" class="pause-btn" type="button" aria-label="Пауза" title="Пауза" aria-pressed="false">
           <span class="pause-icon" aria-hidden="true">❚❚</span>
         </button>
         <div class="crowns-row">
-          <div id="player-crowns" class="crowns" aria-label="Короны игрока">0 👑</div>
-          <span class="crowns-sep">:</span>
-          <div id="enemy-crowns" class="crowns" aria-label="Короны врага">👑 0</div>
+          <div id="player-crowns" class="crowns crowns--player" aria-label="Короны игрока: 0 из 3">
+            <span class="crowns-side" aria-hidden="true">ВОЛЬТ</span>
+            <span class="crown-pips" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="crown-value" aria-hidden="true">0</span>
+          </div>
+          <span class="crowns-sep" aria-hidden="true">:</span>
+          <div id="enemy-crowns" class="crowns crowns--enemy" aria-label="Короны врага: 0 из 3">
+            <span class="crown-value" aria-hidden="true">0</span>
+            <span class="crown-pips" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="crowns-side" aria-hidden="true">МАГМА</span>
+          </div>
         </div>
       </div>
 
-      <div id="elixir" aria-label="Эликсир">
+      <div id="elixir" aria-label="Искры: 5 из 10" role="meter" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5">
         <div id="elixir-fill"></div>
+        <div class="elixir-segments" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
         <span id="elixir-text">5</span>
       </div>
 
@@ -66,7 +81,9 @@
     </div>
 
     <div id="loading" class="screen">
-      <div class="menu-card loading-card">
+      <div class="menu-card chib-panel loading-card">
+        <div class="state-icon loading-icon" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="panel-kicker">CHIB ARENA · ЗАГРУЗКА</p>
         <h1>CHIB BATTLE</h1>
         <p class="subtitle">Загрузка данных боя…</p>
         <div class="loading-bar" aria-hidden="true"><div></div></div>
@@ -75,7 +92,9 @@
     </div>
 
     <div id="load-error" class="screen hidden" role="alert">
-      <div class="menu-card error-card">
+      <div class="menu-card chib-panel error-card">
+        <div class="state-icon error-icon" aria-hidden="true">!</div>
+        <p class="panel-kicker">СБОЙ ТРАНСЛЯЦИИ</p>
         <h2>Не удалось загрузить данные</h2>
         <p id="load-error-text" class="error-text"></p>
         <button id="retry-btn" class="primary" type="button">Повторить</button>
@@ -84,9 +103,17 @@
     </div>
 
     <div id="menu" class="screen hidden">
-      <div class="menu-card">
-        <h1>CHIB BATTLE</h1>
-        <p id="menu-subtitle" class="subtitle">Landscape 16:9 · 12 карт · бот.</p>
+      <div class="menu-card chib-panel menu-panel">
+        <div class="brand-lockup">
+          <p class="brand-kicker"><span class="live-dot" aria-hidden="true"></span>CHIB ARENA · СЕЗОН 1</p>
+          <h1>CHIB <span>BATTLE</span></h1>
+          <p id="menu-subtitle" class="subtitle">Landscape 16:9 · 12 карт · бот.</p>
+        </div>
+        <div class="menu-badges" aria-hidden="true">
+          <span class="menu-chip">LIVE</span>
+          <span class="menu-chip">12 КАРТ</span>
+          <span class="menu-chip">8 В КОЛОДЕ</span>
+        </div>
         <div class="deck-row">
           <label for="deck-select">Колода</label>
           <select id="deck-select">
@@ -94,7 +121,7 @@
             <option value="heroSpells">Герой и магия (8)</option>
           </select>
         </div>
-        <button id="play-btn" class="primary" type="button">В бой</button>
+        <button id="play-btn" class="primary play-btn" type="button">В бой</button>
         <div id="stats" class="stats"></div>
         <p class="hint">Выбери карту внизу и коснись своей половины арены. Заклинание ставится в любую точку. Земные юниты переходят разлом только по мостам.</p>
       </div>
@@ -102,7 +129,7 @@
   </div>
 
   <div id="rotate-hint" role="status">
-    <div class="rotate-card">
+    <div class="rotate-card chib-panel">
       <span class="rotate-icon" aria-hidden="true">⟳</span>
       <p>Поверните устройство горизонтально</p>
       <small>Игра рассчитана на landscape 16:9</small>

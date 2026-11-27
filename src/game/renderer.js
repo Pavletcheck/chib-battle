@@ -1,8 +1,21 @@
 import { SpriteAnimator } from './sprites.js';
+import { ArenaBackground } from './background.js';
 
 const TEAM_COLORS = {
-  player: { body: '#2a5bd7', edge: '#d7e6ff', glow: 'rgba(120, 190, 255, 0.62)' },
-  enemy: { body: '#c23838', edge: '#ffd6d6', glow: 'rgba(255, 140, 140, 0.62)' },
+  player: {
+    body: '#1b6f78',
+    edge: '#b9fff2',
+    glow: 'rgba(124, 247, 228, 0.72)',
+    bar: '#3fe0c0',
+    aura: 'rgba(124, 247, 228, 0.22)',
+  },
+  enemy: {
+    body: '#a63e1f',
+    edge: '#ffe0c4',
+    glow: 'rgba(255, 138, 76, 0.72)',
+    bar: '#ff8a4c',
+    aura: 'rgba(255, 138, 76, 0.2)',
+  },
 };
 
 function clamp(value, min, max) {
@@ -20,6 +33,7 @@ export class Canvas2DRenderer {
     this.ctx = canvas.getContext('2d');
     this.sprites = sprites || null;
     this.animator = new SpriteAnimator(this.sprites);
+    this.background = new ArenaBackground();
     this.spriteDebug = this.emptySpriteDebug();
     this.frameElapsed = 0;
     this.frameRealNow = 0;
@@ -61,6 +75,25 @@ export class Canvas2DRenderer {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
 
+    this.background?.resize({
+      width: this.width,
+      height: this.height,
+      tile: this.tile,
+      arena: this.arena,
+      dpr,
+    });
+
+    // Немой кадр арены под меню/загрузкой: canvas не остаётся пустым,
+    // а полупрозрачные экраны показывают стадион, а не чёрный прямоугольник.
+    if (this.background?.staticLayer) {
+      const now =
+        typeof performance !== 'undefined'
+          ? performance.now() / 1000
+          : Date.now() / 1000;
+      ctx.clearRect(0, 0, this.width, this.height);
+      this.background.draw(ctx, now);
+    }
+
     return { width: this.width, height: this.height, dpr };
   }
 
@@ -83,9 +116,17 @@ export class Canvas2DRenderer {
     const world = battle.world || this.world;
     if (world && world !== this.world) this.setWorld(world);
 
+    const realNow =
+      typeof performance !== 'undefined'
+        ? performance.now() / 1000
+        : Date.now() / 1000;
+
     ctx.clearRect(0, 0, this.width, this.height);
-    this.drawGround(ctx);
-    this.drawRiver(ctx);
+    if (!this.background.draw(ctx, realNow)) {
+      // Fallback без Canvas-фона (не-DOM окружение): тёмная подложка.
+      ctx.fillStyle = '#081a20';
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
     this.drawZones(ctx, battle);
     this.drawDeployPreview(ctx, battle, ui);
     this.drawPendingSpells(ctx, battle);
@@ -93,11 +134,6 @@ export class Canvas2DRenderer {
     const actors = [...battle.towers, ...battle.units]
       .filter((actor) => actor.alive)
       .sort((a, b) => a.y - b.y);
-
-    const realNow =
-      typeof performance !== 'undefined'
-        ? performance.now() / 1000
-        : Date.now() / 1000;
     this.frameElapsed = Number.isFinite(battle.elapsed) ? battle.elapsed : 0;
     this.frameRealNow = realNow;
     this.spriteDebug = this.emptySpriteDebug();
@@ -138,94 +174,29 @@ export class Canvas2DRenderer {
     }
   }
 
-  drawGround(ctx) {
-    const arena = this.arena;
-    const tile = this.tile;
-
-    for (let row = 0; row < arena.height; row += 1) {
-      ctx.fillStyle = row % 2 === 0 ? '#2e7a38' : '#2b7335';
-      ctx.fillRect(0, row * tile, this.width, tile);
-    }
-
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
-    ctx.lineWidth = 1;
-
-    for (let x = 0; x <= arena.width; x += 1) {
-      ctx.beginPath();
-      ctx.moveTo(x * tile, 0);
-      ctx.lineTo(x * tile, this.height);
-      ctx.stroke();
-    }
-
-    for (let y = 0; y <= arena.height; y += 1) {
-      ctx.beginPath();
-      ctx.moveTo(0, y * tile);
-      ctx.lineTo(this.width, y * tile);
-      ctx.stroke();
-    }
-
-    // Тёплые пятна соли — лёгкий намёк на чиби-фон без ассетов.
-    ctx.fillStyle = 'rgba(247, 241, 227, 0.05)';
-    for (let i = 0; i < 18; i += 1) {
-      const px = ((i * 97) % (arena.width * 10)) / 10;
-      const py = ((i * 61) % (arena.height * 10)) / 10;
-      ctx.beginPath();
-      ctx.ellipse(px * tile, py * tile, tile * 0.7, tile * 0.28, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  drawRiver(ctx) {
-    const arena = this.arena;
-    const tile = this.tile;
-    const centerX = arena.riverX * tile;
-    const riverWidth = Math.max(tile * 0.8, arena.riverWidth * tile);
-    const left = centerX - riverWidth / 2;
-
-    ctx.fillStyle = '#26658f';
-    ctx.fillRect(left, 0, riverWidth, this.height);
-
-    ctx.fillStyle = 'rgba(120, 210, 255, 0.18)';
-    ctx.fillRect(left, 0, 4, this.height);
-    ctx.fillRect(left + riverWidth - 4, 0, 4, this.height);
-
-    for (const bridge of arena.bridges) {
-      const bx = bridge.x * tile;
-      const by = bridge.y * tile;
-      const bridgeWidth = bridge.width * tile;
-      const bridgeHeight = bridge.height * tile;
-
-      ctx.fillStyle = '#8a6a3d';
-      ctx.fillRect(bx - bridgeWidth / 2, by - bridgeHeight / 2, bridgeWidth, bridgeHeight);
-
-      ctx.strokeStyle = 'rgba(58, 38, 18, 0.55)';
-      ctx.lineWidth = 1;
-      for (let gy = by - bridgeHeight / 2 + 5; gy < by + bridgeHeight / 2; gy += 6) {
-        ctx.beginPath();
-        ctx.moveTo(bx - bridgeWidth / 2 + 2, gy);
-        ctx.lineTo(bx + bridgeWidth / 2 - 2, gy);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-      ctx.fillRect(bx - bridgeWidth / 2, by - bridgeHeight / 2, 3, bridgeHeight);
-    }
-  }
-
+  /** Зона разметки под выбранную карту: читается на тёмном неоне. */
   drawZones(ctx, battle) {
     for (const zone of battle.zones) {
       const p = this.worldToScreen(zone.x, zone.y);
       const r = zone.radius * this.tile;
       ctx.save();
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = 0.18;
       ctx.fillStyle = zone.color || '#8bd8ff';
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.7;
+      ctx.globalAlpha = 0.9;
       ctx.strokeStyle = zone.color || '#8bd8ff';
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 0.72, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -240,10 +211,14 @@ export class Canvas2DRenderer {
 
     if (card.type === 'spell') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 211, 77, 0.5)';
-      ctx.setLineDash([8, 7]);
+      ctx.strokeStyle = 'rgba(255, 201, 60, 0.62)';
+      ctx.setLineDash([10, 8]);
       ctx.lineWidth = 2;
-      ctx.strokeRect(2, 2, this.width - 4, this.height - 4);
+      ctx.strokeRect(3, 3, this.width - 6, this.height - 6);
+      ctx.strokeStyle = 'rgba(124, 247, 228, 0.24)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 10]);
+      ctx.strokeRect(6, 6, this.width - 12, this.height - 12);
       ctx.restore();
     } else {
       const rects = battle.getDeployRects('player');
@@ -254,17 +229,36 @@ export class Canvas2DRenderer {
         const height = (rect.yMax - rect.yMin) * tile;
 
         ctx.fillStyle = rect.id === 'base'
-          ? 'rgba(255, 255, 255, 0.07)'
-          : 'rgba(255, 211, 77, 0.1)';
+          ? 'rgba(124, 247, 228, 0.055)'
+          : 'rgba(255, 201, 60, 0.09)';
         ctx.fillRect(x, y, width, height);
 
         ctx.strokeStyle = rect.id === 'base'
-          ? 'rgba(255, 255, 255, 0.32)'
-          : 'rgba(255, 211, 77, 0.55)';
+          ? 'rgba(124, 247, 228, 0.42)'
+          : 'rgba(255, 201, 60, 0.68)';
         ctx.lineWidth = 2;
-        ctx.setLineDash([8, 6]);
+        ctx.setLineDash([9, 6]);
         ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
         ctx.setLineDash([]);
+
+        // Уголки зоны: форма читается без опоры на цвет.
+        ctx.strokeStyle = rect.id === 'base'
+          ? 'rgba(185, 255, 242, 0.7)'
+          : 'rgba(255, 226, 122, 0.85)';
+        ctx.lineWidth = 3;
+        const arm = Math.min(14, Math.max(6, tile * 0.55));
+        for (const [cx, cy, sx, sy] of [
+          [x + 3, y + 3, 1, 1],
+          [x + width - 3, y + 3, -1, 1],
+          [x + 3, y + height - 3, 1, -1],
+          [x + width - 3, y + height - 3, -1, -1],
+        ]) {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + sy * arm);
+          ctx.lineTo(cx, cy);
+          ctx.lineTo(cx + sx * arm, cy);
+          ctx.stroke();
+        }
       }
     }
 
@@ -383,7 +377,21 @@ export class Canvas2DRenderer {
     ctx.save();
     if (!tower.active) ctx.globalAlpha = 0.72;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    // Командная аура башни: цвет + форма кольца, не только оттенок.
+    ctx.fillStyle = colors.aura;
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.42, r * 1.45, r * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = colors.glow;
+    ctx.lineWidth = 1.4;
+    // Форма кольца тоже различает команды: у врага пунктир.
+    ctx.setLineDash(tower.team === 'enemy' ? [5, 4] : []);
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.55, r * 1.18, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath();
     ctx.ellipse(x, y + r * 0.62, tower.shadowRadius * this.tile, r * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -519,6 +527,7 @@ export class Canvas2DRenderer {
       ctx.globalAlpha *= opacity;
       ctx.strokeStyle = colors.glow;
       ctx.lineWidth = 1.5;
+      ctx.setLineDash(actor.team === 'enemy' ? [3, 2.5] : []);
       ctx.beginPath();
       ctx.ellipse(
         x,
@@ -530,6 +539,7 @@ export class Canvas2DRenderer {
         Math.PI * 2,
       );
       ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
     }
 
@@ -750,12 +760,14 @@ export class Canvas2DRenderer {
     );
     ctx.fill();
 
-    // Командное кольцо у стоп.
+    // Командное кольцо у стоп: сплошное у игрока, пунктирное у врага.
     ctx.strokeStyle = colors.glow;
     ctx.lineWidth = 1.5;
+    ctx.setLineDash(unit.team === 'enemy' ? [3, 2.5] : []);
     ctx.beginPath();
     ctx.ellipse(x, y + 1, shadowRadius * 0.86, Math.max(2, shadowRadius * 0.3), 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
 
     const bodyBottom = y - lift;
     const bodyCenter = bodyBottom - bodyHeight * 0.42;
@@ -911,13 +923,29 @@ export class Canvas2DRenderer {
 
   drawBar(ctx, x, y, width, ratio, team, height) {
     const clamped = clamp(ratio, 0, 1);
+    const colors = TEAM_COLORS[team] || TEAM_COLORS.player;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-    ctx.fillRect(x - width / 2 - 1, y - 1, width + 2, height + 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    // Тёмная подложка + светлый контур: бар не тонет в фоне.
+    ctx.fillStyle = 'rgba(2, 8, 11, 0.82)';
+    ctx.fillRect(x - width / 2 - 1.5, y - 1.5, width + 3, height + 3);
+    ctx.fillStyle = 'rgba(185, 255, 242, 0.22)';
+    ctx.fillRect(x - width / 2 - 1, y - 1, width + 2, 1);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
     ctx.fillRect(x - width / 2, y, width, height);
-    ctx.fillStyle = team === 'player' ? '#57d36b' : '#ff6b6b';
+
+    ctx.fillStyle = colors.bar;
     ctx.fillRect(x - width / 2, y, width * clamped, height);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.fillRect(x - width / 2, y, width * clamped, Math.max(1, height * 0.34));
+
+    // Засечка 50%: форма, а не только цвет.
+    ctx.fillStyle = 'rgba(2, 8, 11, 0.55)';
+    ctx.fillRect(x - width / 2 + width * 0.5, y, 1, height);
+
+    if (clamped <= 0.3) {
+      ctx.fillStyle = 'rgba(255, 201, 60, 0.85)';
+      ctx.fillRect(x - width / 2, y + height - 1, width * clamped, 1);
+    }
   }
 
   star(ctx, x, y, radius, points) {

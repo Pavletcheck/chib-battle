@@ -41,7 +41,7 @@
       "radius": 1.35
     },
     "princess": {
-      "hp": 1400,
+      "hp": 1250,
       "damage": 50,
       "hitSpeed": 0.8,
       "range": 7.5,
