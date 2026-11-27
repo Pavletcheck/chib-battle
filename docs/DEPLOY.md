@@ -1,8 +1,44 @@
 # DEPLOY — CHIB Battle на GitHub Pages
 
 **Дата:** 27.11.2026  
-**Статус:** опубликовано, сборка Pages успешна, сайт и 4 пилотных спрайта отвечают 200.  
-**Актуальный коммит:** `bf98d9b9571e9344173768c78e68d6b3f4954c19` (третий деплой, пилотные чиби-спрайты).
+**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; новый UI/фон CHIB Arena и баланс второго этапа в проде.  
+**Актуальный коммит:** `459f216944ecfb31da84fe82082e0cded890fed8` (четвёртый деплой, CHIB Arena UI + фон + баланс stage 2).
+
+## Обновление 27.11.2026 — CHIB Arena UI, фон арены, баланс stage 2
+
+| Параметр | Значение |
+|---|---|
+| Коммит | `459f216944ecfb31da84fe82082e0cded890fed8` (`459f216`) |
+| Сообщение | `feat: CHIB Arena UI, arena background, balance stage 2` |
+| Родитель | `022ae27` |
+| Push | `origin/main`, fast-forward `022ae27..459f216`, без force |
+| Сборка Pages | `built`, ошибок нет (98,4 с) |
+| Pages URL | <https://pavletcheck.github.io/chib-battle/> |
+
+**Что вошло:**
+
+- `index.html`, `src/styles.css`, `src/ui/hud.js` — новый UI CHIB Arena: неоновый тёмный HUD, крупный таймер и счёт корон, чипы меню, обновлённые карточки руки, пауза и экран результата, адаптив под 640×360 и 812×375.
+- `src/game/background.js` — процедурный фон CHIB Arena: тёмный пол, сетка, трибуны, LED-борта, река с мостами, боковые экраны, прожекторы и виньетка; статический слой кэшируется, анимация лёгкая и отключается при `prefers-reduced-motion`.
+- `src/game/renderer.js` — фон рисуется до зон, юнитов, башен, HP-баров и превью; при отсутствии DOM/Canvas остаётся заливка-fallback.
+- `src/data/balance.json`, `src/data/arena.json` — HP принцесс-башен снижен с 1400 до 1250 (balance + 4 башни арены).
+- `src/data/cards.json` — второй этап баланса: HP `goblins` 220 → 250, стоимость `saltVeil` 3 → 2, HP `saltWell` 500 → 450, кулдаун способности `lightningRod` 12 → 14.
+- `docs/UI_BACKGROUND.md`, `docs/BALANCE_APPLIED.md`, `docs/BALANCE_STAGE2.md` — отчёты по UI/фону и обоим этапам баланса.
+
+**Проверки перед push:**
+
+- `node --check` для `src/game/background.js`, `src/game/renderer.js`, `src/ui/hud.js`, `src/main.js`, `src/data/loadData.js` — 0 ошибок.
+- `cards.json`, `balance.json`, `arena.json` парсятся; `validateGameData()` — OK, 12 карт, версия данных 0.3.0.
+- `node src/game/headlessTest.js` — **62 OK, 0 FAIL**.
+- Локальный `http://127.0.0.1:8001/`: `index.html`, JS, 3 JSON, `manifest.json`, 4 PNG, `.nojekyll` — все **200**, 0 ошибок, 0 × 404.
+- Headless Chrome (CDP) на 640×360 и 812×375: меню, бой, пауза, результат и рестарт — **33/33 OK**; 12 карт, рука 4, 6 башен, 4 спрайта (`knight`, `archer`, `goblins`, `lightningRod`), фон CHIB Arena, canvas не пустой, 0 ошибок консоли, 0 ответов ≥ 400.
+
+**Проверки после push:**
+
+- Build `459f216` — `built`, 98,4 с, ошибок нет.
+- `Invoke-WebRequest` для `/`, `index.html`, JS, `styles.css`, 3 JSON, `manifest.json`, 4 PNG, `background.js`, `.nojekyll` — все **200**; в `index.html` есть маркер `CHIB ARENA`, в `background.js` — `ArenaBackground`.
+- Headless Chrome на <https://pavletcheck.github.io/chib-battle/> при 640×360 и 812×375 — **27/27 OK**: заголовок `CHIB Battle — прототип`, 12 карт, версия 0.3.0, 4 PNG декодируются и отдают 200, модуль фона и стили CHIB Arena загружены, фон и арена отрисованы, рука 4, пауза/резюм работают, 0 ошибок консоли, 0 ответов ≥ 400.
+
+**Не вошло (осознанно):** `assets/backgrounds/ui-shots/**`, `assets/models/**`, `tools/**`, `REF/`, скриншоты, временные отчёты и CDP-скрипты проверки. Runtime-спрайты уже были в репозитории и не дублировались. Force-push не использовался.
 
 ## Обновление 27.11.2026 — пилотные чиби-спрайты
 
