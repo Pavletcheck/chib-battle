@@ -1,8 +1,60 @@
 # DEPLOY — CHIB Battle на GitHub Pages
 
 **Дата:** 27.11.2026  
-**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200.  
-**Актуальный коммит:** `f5edeffcc1b3c9b72c28301ae0162a2db635c844` (второй деплой).
+**Статус:** опубликовано, сборка Pages успешна, сайт и 4 пилотных спрайта отвечают 200.  
+**Актуальный коммит:** `bf98d9b9571e9344173768c78e68d6b3f4954c19` (третий деплой, пилотные чиби-спрайты).
+
+## Обновление 27.11.2026 — пилотные чиби-спрайты
+
+| Параметр | Значение |
+|---|---|
+| Коммит | `bf98d9b9571e9344173768c78e68d6b3f4954c19` (`bf98d9b`) |
+| Сообщение | `feat: integrate chibi pilot sprites` |
+| Родитель | `76326d6` |
+| Push | `origin/main`, fast-forward `76326d6..bf98d9b`, без force |
+| Сборка Pages | `built`, ошибок нет (22,3 с, build id `1409379264`) |
+| Pages URL | <https://pavletcheck.github.io/chib-battle/> |
+
+**Что вошло:**
+
+- `src/game/sprites.js` — новый runtime-слой: `SpriteLibrary`, `SpriteAnimator`, `parseSpriteManifest()`; манифест грузится относительно своего URL, PNG предзагружаются параллельно, у каждой загрузки таймаут 5 с.
+- `src/game/renderer.js` — отрисовка пилотных карт из атласов с пивотом у стоп, blob-тенью, кольцом команды и HP-баром поверх; death-ghost на 0,6 с и win-клип на последнем кадре. Остальные карты идут прежним primitive-путём.
+- `src/game/battle.js`, `src/game/entities.js` — только визуальные метки `animAttackAt` / `animHitAt`. Урон, HP, стоимости, тайминги и таргетинг не менялись.
+- `src/main.js` — параллельная загрузка данных и спрайтов; ошибка спрайтов не блокирует старт, остаётся primitive fallback.
+- `src/ui/hud.js`, `src/styles.css` — idle-кадр атласа как фоновая миниатюра в руке для 4 пилотных карт (`.card--sprite`), остальные 8 карт без изменений.
+- `src/data/cards.json` — только текстовые пути `visual.sprite` у `knight`, `archer`, `goblins`, `lightningRod`; статы и описания не тронуты.
+- `assets/sprites/chibi/` — `manifest.json` и 4 PNG.
+- `docs/SPRITE_INTEGRATION.md` — контракт атласов, клипов, fallback и инструкция для оставшихся 8 карт.
+
+**Размер runtime-ассетов:**
+
+| Файл | Байт |
+|---|---:|
+| `assets/sprites/chibi/knight.png` | 259 775 |
+| `assets/sprites/chibi/archer.png` | 242 564 |
+| `assets/sprites/chibi/goblins.png` | 265 559 |
+| `assets/sprites/chibi/lightningRod.png` | 386 723 |
+| `assets/sprites/chibi/manifest.json` | 4 023 |
+| **Итого** | **1 158 644** |
+
+**Проверки перед push:**
+
+- `node --check` для `sprites.js`, `renderer.js`, `entities.js`, `battle.js`, `main.js`, `hud.js` — 0 ошибок.
+- `cards.json`, `balance.json`, `arena.json`, `manifest.json` парсятся; `validateGameData()` — OK, 12 карт, версия данных 0.3.0.
+- `node src/game/headlessTest.js` — 62 OK, 0 FAIL.
+- Локальный сервер `http://localhost:8001/`: `manifest.json` и 4 PNG — 200 (`application/json` / `image/png`).
+- Headless Chrome (CDP, 812×375): заголовок `CHIB Battle — прототип`, загрузка 2,2 с, 0 ошибок консоли, 0 исключений, 0 ответов ≥ 400, 0 сетевых сбоев.
+- `spriteDebug` после деплоя 4 пилотных карт: `sprites = 6` (knight, archer, три goblins, lightningRod), `byId` содержит только пилотные id; `giant`, `riveter`, `saltWell` — `fallback = 3`, то есть примитивы.
+- `sprites.summary()` — `ok = true`, `loaded = [knight, archer, goblins, lightningRod]`, `failures = []`, `errors = []`.
+
+**Проверки после push:**
+
+- Build `bf98d9b` — `built`, 22,3 с, ошибок нет.
+- `Invoke-WebRequest` для `/`, `manifest.json`, 4 PNG, `/src/game/sprites.js`, `/src/data/cards.json`, `/.nojekyll` — все **200**; PNG отдаются как `image/png`, манифест — `application/json`.
+- Headless Chrome на <https://pavletcheck.github.io/chib-battle/>: заголовок `CHIB Battle — прототип`, подпись «12 карт · колода 8, рука 4 · версия данных 0.3.0», после «В бой» 4 карты в руке и 2 из них с портретом из атласа (столько пилотных попало в стартовую руку), canvas не пустой, 0 ошибок консоли, 0 ответов ≥ 400, 0 сетевых сбоев.
+- На Pages все 4 PNG и `manifest.json` загружаются с `status 200`; ручная проверка через `import('./src/game/sprites.js')`: `ok = true`, idle-кадры всех четырёх атласов декодируются и содержат непрозрачные пиксели (knight 2 675, archer 2 648, goblins 2 530, lightningRod 6 014).
+
+**Не вошло (осознанно):** `assets/models/**`, `tools/**`, `REF/`, `.blend`/`.glb`, временные отчёты и CDP-скрипты проверки. Force-push не использовался.
 
 ## Обновление 27.11.2026 — AI, UI, имена CHIB Arena
 
@@ -85,7 +137,7 @@
 
 ## Ограничения и заметки
 
-- **Арт — плейсхолдеры.** Рендер полностью процедурный (Canvas 2D), изображения не загружаются. Пути `visual.sprite` / `visual.portrait` в `cards.json` указывают на файлы, которых пока нет в репозитории; на работу и на консоль это не влияет (404 нет).
+- **Арт — пилотные спрайты + примитивы.** Четыре карты (`knight`, `archer`, `goblins`, `lightningRod`) рисуются из PNG-атласов `assets/sprites/chibi/`; остальные 8 карт остаются процедурными примитивами Canvas 2D. Ошибка загрузки атласа не ломает игру: карта откатывается на примитив.
 - **Yandex Games SDK** подключается только внутри iframe (`window.parent !== window`); на GitHub Pages игра работает в mock-режиме, реклама и облачные сохранения отключены. Прогресс хранится в `localStorage` (`chib-battle.save.v1`).
 - **HTTPS** включён; сайт статический, сборки нет — Pages отдаёт файлы из корня `main`.
 - Отладочный объект `window.__chibBattle` доступен только на `localhost`/`127.0.0.1` и не публикуется.
