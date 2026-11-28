@@ -1,8 +1,53 @@
 # DEPLOY — CHIB Battle на GitHub Pages
 
-**Дата:** 27.11.2026  
-**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; новый UI/фон CHIB Arena и баланс второго этапа в проде.  
-**Актуальный коммит:** `459f216944ecfb31da84fe82082e0cded890fed8` (четвёртый деплой, CHIB Arena UI + фон + баланс stage 2).
+**Дата:** 28.11.2026  
+**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; все 9 боевых чиби-спрайтов, 3 FX заклинаний и accessibility-фиксы в проде.  
+**Актуальный runtime-коммит:** `e90eefddcba80db93e476f68fb78adb025d3bc25` (`e90eefd`, полный чиби-арт + FX + progressive-загрузка атласов).
+
+## Обновление 28.11.2026 — полный чиби-арт, FX заклинаний, accessibility
+
+| Параметр | Значение |
+|---|---|
+| Runtime-коммит | `e90eefddcba80db93e476f68fb78adb025d3bc25` (`e90eefd`) |
+| Коммиты | `bbd6a57` feat: full chibi art, spell FX, accessibility fixes; `e130a51` fix: allow slow mobile sprite atlas loading; `e90eefd` fix: load sprite atlases progressively and refresh HUD portraits |
+| Родитель до деплоя | `827421a` |
+| Push | `origin/main`, fast-forward `827421a..e90eefd`, без force |
+| Сборка Pages | `success`, run `46127497855`, около 23 с |
+| Pages URL | <https://pavletcheck.github.io/chib-battle/> |
+
+**Что вошло:**
+
+- `assets/sprites/chibi/**` — 9 боевых атласов и `manifest.json` (`chibi-runtime-1.2.0`): `knight`, `archer`, `goblins`, `giant`, `glasswing`, `riveter`, `lighthouseKeeper`, `lightningRod`, `saltWell`.
+- `assets/sprites/fx/**` — 3 FX-атласа: `saltSquall.png`, `thunderstrike.png`, `saltVeil.png`.
+- `src/game/sprites.js`, `renderer.js`, `battle.js` — загрузка манифеста, аниматоры, отрисовка всех карт и FX заклинаний; примитивы остаются только как fallback.
+- `src/main.js`, `src/ui/hud.js`, `src/ui/focus.js`, `src/styles.css`, `index.html` — accessibility-фиксы: `inert` для скрытого HUD, focus-trap в паузе и результате, возврат фокуса, контраст искр и disabled-ролей, портреты карт.
+- `src/data/cards.json` — только визуальные пути `visual.sprite`; статы, стоимости, урон, радиусы, эликсир и тайминги не менялись.
+- `docs/SPRITE_INTEGRATION_2.md`, `docs/PLAYTEST_FIXES_UI.md`, `docs/PLAYTEST_UI.md`, `docs/BALANCE_DATA_CHECK.md` — отчёты по интеграции, UI-фиксам и аудиту данных.
+
+**Размер runtime-ассетов:**
+
+| Группа | Файлов | Байт |
+|---|---:|---:|
+| `assets/sprites/chibi/*.png` | 9 | 3 043 397 |
+| `assets/sprites/fx/*.png` | 3 | 324 140 |
+| `assets/sprites/chibi/manifest.json` | 1 | 10 244 |
+| **Итого** | **13** | **3 377 781** (~3,22 МиБ) |
+
+**Проверки до push:**
+
+- `node --check` для `sprites.js`, `renderer.js`, `entities.js`, `battle.js`, `main.js`, `hud.js`, `focus.js` — 0 ошибок.
+- `cards.json`, `balance.json`, `arena.json`, `manifest.json` парсятся; `validateGameData()` — OK, 12 карт, версия данных 0.3.0.
+- `node src/game/headlessTest.js` — **62 OK, 0 FAIL**.
+- Локальный `http://127.0.0.1:8001/`: `manifest.json`, 9 PNG и 3 FX — **200**; консоль 0 ошибок, 0 × 404.
+- Headless Chrome 640×360 и 812×375 — **38/38 проверок** на каждом разрешении: 12 карт, 12/12 портретов, 3 FX, primitive fallback, Tab/focus-trap в меню, паузе и результате, 60–61 FPS.
+
+**Проверки после deploy:**
+
+- Pages 200, заголовок `CHIB Battle — прототип`, 12 карт, 3 FX, 9 боевых PNG + manifest — все **200**.
+- Headless Chrome на <https://pavletcheck.github.io/chib-battle/> при 640×360 и 812×375 — **25/25 проверок** на каждом разрешении, три прогона подряд без flake: 12/12 портретов в руке, 0 ошибок консоли, 0 × 404, 60–61 FPS.
+- Атласы грузятся прогрессивно: меню не ждёт 3,4 МБ PNG, HUD перерисовывает руку при росте `SpriteLibrary.revision`; таймаут одного атласа 30 с, при сбое остаётся fallback.
+
+**Вне коммита (осознанно):** `assets/models/**`, `tools/**`, `REF/`, скриншоты, `.blend`/`.glb`, временные файлы. Force-push не использовался.
 
 ## Обновление 27.11.2026 — CHIB Arena UI, фон арены, баланс stage 2
 
