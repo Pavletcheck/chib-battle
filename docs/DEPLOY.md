@@ -1,8 +1,50 @@
 # DEPLOY — CHIB Battle на GitHub Pages
 
 **Дата:** 28.11.2026  
-**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; мета-фундамент (профиль, коллекция, декбилдер, монеты и награды, сейв v2) в проде.  
-**Актуальный runtime-коммит:** `118b497dc0f5714badd4483ef1f047787b9ae990` (`118b497`, мета-фундамент и сейв v2).
+**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; мета-слой 2 (арены, задания дня со стриком, магазин, бустеры, сейв v3) в проде.  
+**Актуальный runtime-коммит:** `062720813a6ed527ea22e89a1d23442ad932ddc5` (`0627208`, мета-слой 2 и сейв v3).
+
+## Обновление 28.11.2026 — мета-слой 2: арены, задания, магазин, бустеры
+
+| Параметр | Значение |
+|---|---|
+| Runtime-коммит | `062720813a6ed527ea22e89a1d23442ad932ddc5` (`0627208`) |
+| Сообщение | `feat: meta layer 2 - arenas, quests, shop, boosters` |
+| Родитель | `348302d` |
+| Push | `origin/main`, fast-forward `348302d..0627208`, без force |
+| Сборка Pages | `built`, ошибок нет (24,8 с, build `1411405158`) |
+| Pages URL | <https://pavletcheck.github.io/chib-battle/> |
+
+**Что вошло:**
+
+- `src/meta/core.js` — общие константы мета-слоя: версия сейва 3, ключи `chib-battle.save.v3` / v2 / v1, каталог карт, награды боя и локальные даты.
+- `src/meta/retention.js` — арены (`neon-yard`, `pulse-ring`, `champions-dome`) с ручным claim, три ежедневных задания, стрик и бонус серии, офферы магазина, бустеры `double-coins` / `coin-surge` и их списание только на победе.
+- `src/meta/profile.js` — профиль и награды на сейве v3, миграция v1/v2 → v3, колода, `recordBattle` с аренами, заданиями и бустерами.
+- `src/platform/storage.js` — чтение и запись `chib-battle.save.v3`, цепочка миграций, удаление старых ключей после успешной записи, безопасный дефолт при повреждённом JSON.
+- `src/ui/metaScreens.js` — экраны арен с прогрессом и claim, заданий со стриком и claim, магазина с офферами, покупкой и активными бустерами; focus-trap и Escape.
+- `src/ui/hud.js` — бустер в HUD и расширенный блок награды на экране результата: база, бонус первой победы, бустер, арена, задания, баланс.
+- `src/main.js`, `index.html`, `src/styles.css` — проводка экранов, кнопки меню, бейджи, адаптив под 640×360 и 812×375.
+- `docs/META_LAYER2.md`, `docs/META_UI_LAYER2.md` — контракт сейва v3, API мета-слоя, экраны и проверки.
+
+**Проверки перед push:**
+
+- `node --check` для `src/meta/core.js`, `src/meta/retention.js`, `src/meta/profile.js`, `src/platform/storage.js`, `src/ui/metaScreens.js`, `src/ui/hud.js`, `src/main.js` — 0 ошибок.
+- `cards.json`, `balance.json`, `arena.json` парсятся; `validateGameData()` — OK, 12 карт, версия 0.3.0.
+- `node tools/meta/test_profile.js` — **93 OK, 0 FAIL**.
+- `node tools/meta/test_retention.js` — **164 OK, 0 FAIL**.
+- `node src/game/headlessTest.js` — **62 OK, 0 FAIL**.
+- Локальный `http://localhost:8001/`: 0 ошибок консоли, 0 × 404.
+- Headless Chrome (CDP) на 640×360 и 812×375 — **70/70 проверок**: арены, claim, задания, claim, магазин, покупка бустера и сундука, reload, сейв v3, бустер, экран результата; 0 ошибок консоли, 0 HTTP ≥ 400.
+
+**Проверки после deploy:**
+
+- Build `0627208` — `built`, 24,8 с, ошибок нет.
+- `Invoke-WebRequest` для `/`, `/index.html`, `/src/main.js`, `/src/styles.css`, `/src/meta/core.js`, `/src/meta/retention.js`, `/src/meta/profile.js`, `/src/platform/storage.js`, `/src/ui/metaScreens.js`, `/src/ui/hud.js`, `/src/data/cards.json`, `/.nojekyll` — все **200**.
+- Headless Chrome на <https://pavletcheck.github.io/chib-battle/> на 640×360 и 812×375 — **50/50 проверок**: меню, арены и claim, задания и стрик, магазин, сундук, покупка бустера, reload, сейв v3, активный бустер; 0 ошибок консоли, 0 × 404.
+- Force-push не использовался.
+
+**Что не вошло (осознанно):** `assets/models/**`, `tools/**`, `assets/references/**`, `REF/`, `assets/backgrounds/**`, скриншоты, временные файлы и сопутствующие отчёты. Force-push не использовался.
+
 
 ## Обновление 28.11.2026 — мета-фундамент: профиль, коллекция, декбилдер, награды
 
@@ -256,7 +298,7 @@
 ## Ограничения и заметки
 
 - **Арт — чиби-атласы.** Все 12 карт имеют визуал: 9 боевых атласов (`knight`, `archer`, `goblins`, `giant`, `glasswing`, `riveter`, `lighthouseKeeper`, `lightningRod`, `saltWell`) и 3 FX заклинаний (`saltSquall`, `thunderstrike`, `saltVeil`) из `assets/sprites/chibi/` и `assets/sprites/fx/`. Ошибка загрузки атласа не ломает игру: карта откатывается на примитив.
-- **Yandex Games SDK** подключается только внутри iframe (`window.parent !== window`); на GitHub Pages игра работает в mock-режиме, реклама и облачные сохранения отключены. Прогресс хранится в `localStorage` (`chib-battle.save.v2`); старый ключ `chib-battle.save.v1` читается один раз для миграции.
+- **Yandex Games SDK** подключается только внутри iframe (`window.parent !== window`); на GitHub Pages игра работает в mock-режиме, реклама и облачные сохранения отключены. Прогресс хранится в `localStorage` (`chib-battle.save.v3`); ключи `chib-battle.save.v2` и `chib-battle.save.v1` читаются один раз для миграции и удаляются после успешной записи v3.
 - **HTTPS** включён; сайт статический, сборки нет — Pages отдаёт файлы из корня `main`.
 - Отладочный объект `window.__chibBattle` доступен только на `localhost`/`127.0.0.1` и не публикуется.
 - Обновление сайта: `git push origin main`; GitHub Pages пересобирает автоматически (~20–30 с).
