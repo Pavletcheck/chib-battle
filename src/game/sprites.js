@@ -245,7 +245,9 @@ export class SpriteLibrary {
   constructor({
     manifestUrl = DEFAULT_SPRITE_MANIFEST,
     baseUrl = null,
-    timeout = 5000,
+    // 12 атласов — около 3,4 МБ. 5 с не хватает на медленном мобильном канале:
+    // часть PNG успевала отвалиться по таймауту, и HUD показывал иконки вместо портретов.
+    timeout = 15000,
     fetchImpl = null,
     imageLoader = null,
   } = {}) {
