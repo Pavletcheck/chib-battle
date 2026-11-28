@@ -31,11 +31,32 @@
         </div>
       </div>
 
-      <div id="banner" class="hidden chib-panel" data-result="win" role="dialog" aria-modal="true" aria-live="assertive" aria-labelledby="banner-title" aria-describedby="banner-sub" tabindex="-1">
+      <div id="banner" class="hidden chib-panel" data-result="win" role="dialog" aria-modal="true" aria-live="assertive" aria-labelledby="banner-title" aria-describedby="banner-sub banner-reward" tabindex="-1">
         <div id="banner-emblem" class="banner-emblem" aria-hidden="true"></div>
         <p class="panel-kicker">CHIB ARENA · ФИНАЛЬНЫЙ СВИСТОК</p>
         <h2 id="banner-title">Победа!</h2>
         <p id="banner-sub"></p>
+        <div id="banner-reward" class="reward-breakdown" hidden>
+          <div class="reward-grid">
+            <div class="reward-row">
+              <span>База</span>
+              <strong id="reward-base">+0</strong>
+            </div>
+            <div class="reward-row reward-row--bonus" id="reward-bonus-row" hidden>
+              <span>Бонус дня</span>
+              <strong id="reward-bonus">+0</strong>
+            </div>
+            <div class="reward-row">
+              <span>Монеты</span>
+              <strong id="reward-coins">+0</strong>
+            </div>
+            <div class="reward-row">
+              <span>Кубки</span>
+              <strong id="reward-trophies">+0</strong>
+            </div>
+          </div>
+          <p id="reward-balance" class="reward-balance"></p>
+        </div>
         <div class="banner-actions">
           <button id="again-btn" class="primary" type="button">Ещё бой</button>
           <button id="deck-btn" class="secondary" type="button">Колода</button>
@@ -114,16 +135,111 @@
           <span class="menu-chip">12 КАРТ</span>
           <span class="menu-chip">8 В КОЛОДЕ</span>
         </div>
-        <div class="deck-row">
-          <label for="deck-select">Колода</label>
-          <select id="deck-select">
-            <option value="starter">Стартовая (8 из данных)</option>
-            <option value="heroSpells">Герой и магия (8)</option>
-          </select>
+
+        <section class="profile-card" aria-labelledby="profile-name">
+          <div class="profile-head">
+            <span id="profile-avatar" class="profile-avatar" aria-hidden="true">И</span>
+            <div class="profile-id">
+              <p class="panel-kicker">ПРОФИЛЬ</p>
+              <h2 id="profile-name">Игрок</h2>
+            </div>
+            <span id="save-indicator" class="save-indicator" role="status" aria-live="polite">
+              <span class="save-dot" aria-hidden="true"></span><span id="save-indicator-text">Сохранено</span>
+            </span>
+          </div>
+          <dl class="profile-stats">
+            <div class="profile-stat">
+              <dt>Монеты</dt>
+              <dd id="profile-coins">0</dd>
+            </div>
+            <div class="profile-stat">
+              <dt>Кубки</dt>
+              <dd id="profile-trophies">0</dd>
+            </div>
+            <div class="profile-stat">
+              <dt>Победы</dt>
+              <dd id="profile-wins">0</dd>
+            </div>
+            <div class="profile-stat">
+              <dt>Поражения</dt>
+              <dd id="profile-losses">0</dd>
+            </div>
+            <div class="profile-stat">
+              <dt>Ничьи</dt>
+              <dd id="profile-draws">0</dd>
+            </div>
+            <div class="profile-stat">
+              <dt>Winrate</dt>
+              <dd id="profile-winrate">—</dd>
+            </div>
+          </dl>
+          <p id="daily-hint" class="daily-hint">Сегодняшняя победа принесёт +100 монет</p>
+        </section>
+
+        <div class="menu-actions">
+          <button id="play-btn" class="primary play-btn" type="button">В бой</button>
+          <button id="deck-menu-btn" class="secondary" type="button">Колода</button>
+          <button id="collection-btn" class="secondary" type="button">Коллекция</button>
         </div>
-        <button id="play-btn" class="primary play-btn" type="button">В бой</button>
-        <div id="stats" class="stats"></div>
         <p class="hint">Выбери карту внизу и коснись своей половины арены. Заклинание ставится в любую точку. Земные юниты переходят разлом только по мостам.</p>
+      </div>
+    </div>
+
+    <div id="collection" class="screen meta-screen hidden" role="dialog" aria-modal="true" aria-labelledby="collection-title">
+      <div class="meta-card chib-panel">
+        <header class="meta-head">
+          <div class="meta-head-main">
+            <p class="panel-kicker">CHIB ARENA · КОЛЛЕКЦИЯ</p>
+            <h2 id="collection-title">Коллекция</h2>
+          </div>
+          <div class="meta-head-side">
+            <span id="collection-coins" class="meta-currency">
+              <span class="currency-icon" aria-hidden="true">◈</span>
+              <span id="collection-coins-text">0 монет</span>
+            </span>
+            <span id="collection-owned" class="meta-count">8 / 12</span>
+            <button id="collection-close" class="icon-btn" type="button" aria-label="Закрыть коллекцию">✕</button>
+          </div>
+        </header>
+        <div class="meta-body">
+          <div id="collection-grid" class="collection-grid" aria-label="Карты коллекции"></div>
+          <section id="collection-detail" class="collection-detail" aria-labelledby="collection-detail-title" hidden>
+            <button id="collection-back" class="secondary back-btn" type="button">← К коллекции</button>
+            <div id="collection-detail-body" class="collection-detail-body"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="deck" class="screen meta-screen hidden" role="dialog" aria-modal="true" aria-labelledby="deck-title">
+      <div class="meta-card chib-panel">
+        <header class="meta-head">
+          <div class="meta-head-main">
+            <p class="panel-kicker">CHIB ARENA · КОНСТРУКТОР</p>
+            <h2 id="deck-title">Колода</h2>
+          </div>
+          <div class="meta-head-side">
+            <span id="deck-counter" class="deck-counter">0/8</span>
+            <button id="deck-close" class="icon-btn" type="button" aria-label="Закрыть конструктор колоды">✕</button>
+          </div>
+        </header>
+        <div class="meta-body deck-body">
+          <div class="deck-layout">
+            <section class="deck-column" aria-labelledby="deck-slots-title">
+              <h3 id="deck-slots-title" class="meta-subtitle">Слоты колоды</h3>
+              <div id="deck-slots" class="deck-slots"></div>
+            </section>
+            <section class="deck-column" aria-labelledby="deck-pool-title">
+              <h3 id="deck-pool-title" class="meta-subtitle">Открытые карты</h3>
+              <div id="deck-pool" class="deck-pool"></div>
+            </section>
+          </div>
+          <p id="deck-error" class="meta-error" role="alert" tabindex="-1" hidden></p>
+        </div>
+        <footer class="meta-actions">
+          <button id="deck-save" class="primary" type="button">Сохранить</button>
+          <button id="deck-cancel" class="secondary" type="button">Отмена</button>
+        </footer>
       </div>
     </div>
   </div>

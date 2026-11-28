@@ -5,21 +5,30 @@ import { Canvas2DRenderer } from './game/renderer.js';
 import { SpriteLibrary } from './game/sprites.js';
 import { Battle } from './game/battle.js';
 import { HUD } from './ui/hud.js';
+import { MetaScreens } from './ui/metaScreens.js';
 import { setInert } from './ui/focus.js';
 import { createLoop } from './core/loop.js';
 import { bindPointer } from './core/input.js';
 import { initYandex, cloudLoad, cloudSave, showFullscreen } from './platform/yandex.js';
 import { loadLocal, saveLocal } from './platform/storage.js';
+import {
+  REWARDS,
+  ensureValidDeck,
+  normalizeSave,
+  recordBattle,
+  setDeck,
+  unlockCard,
+  validateDeck,
+} from './meta/profile.js';
 
 const canvas = document.getElementById('game');
 const menuEl = document.getElementById('menu');
-const statsEl = document.getElementById('stats');
 const subtitleEl = document.getElementById('menu-subtitle');
 const loadingEl = document.getElementById('loading');
 const errorEl = document.getElementById('load-error');
 const errorTextEl = document.getElementById('load-error-text');
 const playBtn = document.getElementById('play-btn');
-const deckSelect = document.getElementById('deck-select');
+const deckMenuBtn = document.getElementById('deck-menu-btn');
 const bottomEl = document.getElementById('bottom');
 
 document.getElementById('retry-btn')?.addEventListener('click', () => {
@@ -51,39 +60,27 @@ function localizeLoadError(error) {
 }
 
 /**
- * Стартовая колода приходит из balance.json. Вторая колода — тестовый пресет
- * проекта: в ней есть герой, заклинания и здание. Вместе две колоды покрывают
- * все 12 карт, при этом герой не дублируется (maxInDeck = 1).
+ * Бой всегда идёт колодой из профиля (сейв v2). Если сохранённая колода
+ * невалидна (повреждённый сейв, закрытая карта), она чинится безопасным
+ * дефолтом. Отладочный setDeck на localhost тоже проходит через setDeck
+ * и сохраняется, поэтому скрытой подмены колоды нет.
  */
-const DECK_PRESETS = Object.freeze({
-  starter: null,
-  heroSpells: Object.freeze([
-    'lighthouseKeeper',
-    'glasswing',
-    'giant',
-    'archer',
-    'goblins',
-    'saltVeil',
-    'thunderstrike',
-    'saltWell',
-  ]),
-});
-
 let save = loadLocal();
 let world = null;
 let renderer = null;
 let hud = null;
+let metaScreens = null;
 let battle = null;
 let loop = null;
 let sprites = null;
 let matches = 0;
 let pointer = null;
-let customDeck = null;
 let paused = false;
 
-function renderStats() {
-  statsEl.textContent =
-    `Победы: ${save.wins} · Поражения: ${save.losses} · Ничья: ${save.draws} · Кубки: ${save.trophies}`;
+function persistProfile({ saved = false } = {}) {
+  saveLocal(save);
+  cloudSave(save);
+  metaScreens?.renderProfile({ saved });
 }
 
 function showLoadError(error) {
@@ -98,18 +95,13 @@ function showLoadError(error) {
 
 function selectedDeck() {
   if (!world) return [];
-  if (deckSelect?.value === 'debug' && customDeck) {
-    return [...customDeck];
-  }
-  const preset = DECK_PRESETS[deckSelect?.value];
-  if (!preset) return [...world.deck];
 
-  const ids = preset.filter((id) => Boolean(world.cardsById[id]));
-  for (const id of world.deck) {
-    if (ids.length >= world.match.deckSize) break;
-    if (!ids.includes(id)) ids.push(id);
+  const resolved = ensureValidDeck(save, world.cardsById);
+  if (resolved.repaired) {
+    // Чиним сейв сразу, чтобы следующий запуск начался с валидной колоды.
+    persistProfile({ saved: true });
   }
-  return ids.slice(0, world.match.deckSize);
+  return resolved.deck;
 }
 
 function setPaused(value) {
@@ -130,8 +122,8 @@ function returnToMenu() {
   // Меню лежит поверх HUD: пока оно открыто, карты и кнопки боя
   // не должны получать фокус (P1 — невидимые остановки Tab).
   setInert(bottomEl, true);
-  renderStats();
-  deckSelect?.focus?.({ preventScroll: true });
+  metaScreens?.renderProfile();
+  deckMenuBtn?.focus?.({ preventScroll: true });
 }
 
 function startBattle() {
@@ -177,27 +169,22 @@ function onBattleEnd(result) {
   paused = false;
   hud?.setPaused(false);
 
-  if (result.win) {
-    save.wins += 1;
-    save.trophies += 30;
-  } else if (result.draw) {
-    save.draws += 1;
-  } else {
-    save.losses += 1;
-    save.trophies = Math.max(0, save.trophies - 20);
-  }
+  // Единственное место, где бой меняет экономику профиля.
+  const reward = recordBattle(save, result);
 
-  saveLocal(save);
-  cloudSave(save);
-  renderStats();
+  persistProfile({ saved: true });
 
   // Последний кадр: победители успевают показать win-клип, если он есть.
   if (battle) renderer?.draw(battle, { celebrate: true });
 
+  const scoreLine =
+    `Короны: ${result.player} : ${result.enemy}` +
+    (result.tiebreak ? ' · тайбрейк по HP' : result.overtime ? ' · овертайм' : '');
+
   hud.showBanner(
     result.win ? 'Победа!' : result.draw ? 'Ничья' : 'Поражение',
-    `Короны: ${result.player} : ${result.enemy}` +
-      (result.tiebreak ? ' · тайбрейк по HP' : result.overtime ? ' · овертайм' : ''),
+    scoreLine,
+    { reward },
   );
 
   matches += 1;
@@ -268,11 +255,32 @@ async function boot() {
     onRestart: () => startBattle(),
     onTogglePause: () => setPaused(!paused),
     onExit: () => returnToMenu(),
+    onDeck: () => {
+      returnToMenu();
+      metaScreens?.openDeck(deckMenuBtn);
+    },
     onHeroAbility: () => {
       if (!battle || paused) return;
       const result = battle.activateHeroAbility('player');
       if (!result.ok) hud.showToast(result.reason || 'Способность недоступна');
     },
+  });
+
+  metaScreens = new MetaScreens({
+    getSave: () => save,
+    getWorld: () => world,
+    onUnlock: (cardId) => {
+      const result = unlockCard(save, cardId, world?.cardsById);
+      if (result.ok) persistProfile({ saved: true });
+      return result;
+    },
+    onSaveDeck: (deck) => {
+      const result = setDeck(save, deck, world?.cardsById);
+      if (result.saved) persistProfile({ saved: true });
+      return result;
+    },
+    showToast: (message, kind) => hud?.showToast(message, kind),
+    onPlay: () => startBattle(),
   });
 
   bindPointer(canvas, onPointerDown, renderer, {
@@ -299,8 +307,6 @@ async function boot() {
     }
   });
 
-  playBtn.addEventListener('click', startBattle);
-
   subtitleEl.textContent =
     `Landscape 16:9 · ${world.cards.length} карт · ` +
     `колода ${world.match.deckSize}, рука ${world.match.handSize} · версия данных ${world.version}`;
@@ -309,14 +315,18 @@ async function boot() {
   menuEl.classList.remove('hidden');
   setInert(bottomEl, true);
   playBtn.disabled = false;
-  renderStats();
+  metaScreens.renderProfile();
 
   initYandex().then(async () => {
     const cloud = await cloudLoad();
-    if (cloud && typeof cloud === 'object' && (cloud.lastSeen || 0) > (save.lastSeen || 0)) {
-      save = { ...save, ...cloud };
+    if (!cloud || typeof cloud !== 'object') return;
+
+    // Облако может хранить как v2, так и старый v1: normalizeSave умеет и то и то.
+    const cloudData = normalizeSave(cloud);
+    if ((cloudData.lastSeen || 0) > (save.lastSeen || 0)) {
+      save = cloudData;
       saveLocal(save);
-      renderStats();
+      metaScreens?.refresh();
     }
   });
 
@@ -329,8 +339,17 @@ async function boot() {
       get battle() {
         return battle;
       },
+      get save() {
+        return save;
+      },
+      get profile() {
+        return save.profile;
+      },
       hud,
       renderer,
+      get ui() {
+        return metaScreens;
+      },
       get sprites() {
         return sprites;
       },
@@ -339,21 +358,39 @@ async function boot() {
       pause: () => setPaused(true),
       resume: () => setPaused(false),
       exitToMenu: returnToMenu,
+      openCollection: () => metaScreens?.openCollection(document.getElementById('collection-btn')),
+      openDeck: () => metaScreens?.openDeck(deckMenuBtn),
       playCardById: (id, x, y, team = 'player') =>
         battle?.playCardById(id, x, y, team) || { ok: false, reason: 'Бой не запущен' },
+      // Отладочная колода сохраняется как обычная: второго пути в бой нет.
       setDeck: (ids) => {
-        customDeck = [...ids];
-        if (deckSelect) {
-          let option = deckSelect.querySelector('option[value="debug"]');
-          if (!option) {
-            option = document.createElement('option');
-            option.value = 'debug';
-            option.textContent = 'Отладочная колода';
-            deckSelect.appendChild(option);
-          }
-          deckSelect.value = 'debug';
-        }
-        return [...customDeck];
+        const result = setDeck(save, ids, world?.cardsById);
+        if (result.saved) persistProfile({ saved: true });
+        return result;
+      },
+      meta: {
+        rewards: REWARDS,
+        validateDeck: (deck) =>
+          validateDeck(deck, {
+            ownedCards: new Set(save.profile.ownedCards),
+            cardsById: world?.cardsById,
+          }),
+        ensureDeck: () => ensureValidDeck(save, world?.cardsById),
+        saveDeck: (deck) => {
+          const result = setDeck(save, deck, world?.cardsById);
+          if (result.saved) persistProfile({ saved: true });
+          return result;
+        },
+        unlockCard: (id) => {
+          const result = unlockCard(save, id, world?.cardsById);
+          if (result.ok) persistProfile({ saved: true });
+          return result;
+        },
+        recordBattle: (result) => {
+          const summary = recordBattle(save, result);
+          if (summary.ok) persistProfile({ saved: true });
+          return summary;
+        },
       },
     };
   }

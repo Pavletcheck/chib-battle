@@ -85,6 +85,7 @@ export class HUD {
     onHeroAbility,
     onTogglePause,
     onExit,
+    onDeck,
   }) {
     this.handEl = handEl;
     this.elixirFill = elixirFill;
@@ -104,6 +105,13 @@ export class HUD {
     this.pauseMenuButtonEl = pauseMenuButtonEl;
     this.deckButtonEl = deckButtonEl;
     this.againButtonEl = document.getElementById('again-btn') || null;
+    this.rewardEl = document.getElementById('banner-reward');
+    this.rewardBaseEl = document.getElementById('reward-base');
+    this.rewardBonusRowEl = document.getElementById('reward-bonus-row');
+    this.rewardBonusEl = document.getElementById('reward-bonus');
+    this.rewardCoinsEl = document.getElementById('reward-coins');
+    this.rewardTrophiesEl = document.getElementById('reward-trophies');
+    this.rewardBalanceEl = document.getElementById('reward-balance');
     this.bottomEl = pauseButtonEl?.closest('#bottom') || null;
     this.sprites = sprites || null;
     this.elixirMeterEl = elixirFill?.closest('#elixir') || null;
@@ -120,6 +128,7 @@ export class HUD {
     this.onHeroAbility = onHeroAbility;
     this.onTogglePause = onTogglePause;
     this.onExit = onExit;
+    this.onDeck = onDeck;
 
     this.battle = null;
     this.selectedIndex = null;
@@ -141,7 +150,7 @@ export class HUD {
       this.onRestart?.();
     });
     this.deckButtonEl?.addEventListener('click', () => {
-      this.onExit?.();
+      (this.onDeck || this.onExit)?.();
     });
 
     this.pauseButtonEl?.addEventListener('click', () => {
@@ -435,14 +444,15 @@ export class HUD {
     this.updateStates();
   }
 
-  showToast(message) {
+  showToast(message, kind = 'error') {
     if (!this.toastEl || !message) return;
     this.toastEl.textContent = message;
+    this.toastEl.dataset.kind = kind;
     this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       this.toastEl.classList.remove('show');
-    }, 1600);
+    }, 1800);
   }
 
   update() {
@@ -472,7 +482,30 @@ export class HUD {
     }
   }
 
-  showBanner(title, subtitle) {
+  /** Разбивка награды на экране результата: база, бонус дня, итоги и баланс. */
+  renderReward(reward) {
+    if (!this.rewardEl) return;
+    if (!reward || !reward.ok) {
+      this.rewardEl.hidden = true;
+      return;
+    }
+
+    const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `${value}` : '0');
+    if (this.rewardBaseEl) this.rewardBaseEl.textContent = signed(reward.coinsBase);
+    if (this.rewardCoinsEl) this.rewardCoinsEl.textContent = signed(reward.coins);
+    if (this.rewardTrophiesEl) this.rewardTrophiesEl.textContent = signed(reward.trophies);
+    if (this.rewardBonusRowEl) this.rewardBonusRowEl.hidden = !reward.firstWin;
+    if (this.rewardBonusEl) {
+      this.rewardBonusEl.textContent = signed(reward.firstWin ? reward.firstWinBonus : 0);
+    }
+    if (this.rewardBalanceEl) {
+      this.rewardBalanceEl.textContent =
+        `Баланс: ${reward.coinsAfter} монет · ${reward.trophiesAfter} кубков`;
+    }
+    this.rewardEl.hidden = false;
+  }
+
+  showBanner(title, subtitle, { reward = null } = {}) {
     const normalized = String(title || '').toLowerCase();
     const result = normalized.includes('победа')
       ? 'win'
@@ -486,6 +519,7 @@ export class HUD {
     );
     this.bannerTitleEl.textContent = title;
     this.bannerSubEl.textContent = subtitle;
+    this.renderReward(reward);
     this.bannerEl.classList.remove('hidden');
     this.bannerEl.classList.toggle('banner--win', result === 'win');
     this.bannerEl.classList.toggle('banner--loss', result === 'loss');
