@@ -45,8 +45,10 @@ export class Canvas2DRenderer {
       sprites: 0,
       fallback: 0,
       ghosts: 0,
+      fx: 0,
       byId: Object.create(null),
       states: Object.create(null),
+      fxById: Object.create(null),
     };
   }
 
@@ -127,16 +129,19 @@ export class Canvas2DRenderer {
       ctx.fillStyle = '#081a20';
       ctx.fillRect(0, 0, this.width, this.height);
     }
+    this.frameElapsed = Number.isFinite(battle.elapsed) ? battle.elapsed : 0;
+    this.frameRealNow = realNow;
+    this.spriteDebug = this.emptySpriteDebug();
+
     this.drawZones(ctx, battle);
+    // Looping-зона (saltVeil) — под юнитами: туман не скрывает бойцов.
+    this.drawSpellFx(ctx, battle, 'ground');
     this.drawDeployPreview(ctx, battle, ui);
     this.drawPendingSpells(ctx, battle);
 
     const actors = [...battle.towers, ...battle.units]
       .filter((actor) => actor.alive)
       .sort((a, b) => a.y - b.y);
-    this.frameElapsed = Number.isFinite(battle.elapsed) ? battle.elapsed : 0;
-    this.frameRealNow = realNow;
-    this.spriteDebug = this.emptySpriteDebug();
 
     if (this.animator) {
       this.animator.beginFrame(battle, actors, {
@@ -169,8 +174,72 @@ export class Canvas2DRenderer {
       this.drawProjectile(ctx, projectile);
     }
 
+    // One-shot удары (saltSquall/thunderstrike) — над юнитами и снарядами.
+    // DOM-HUD лежит выше canvas, поэтому FX физически не может его перекрыть.
+    this.drawSpellFx(ctx, battle, 'overlay');
+
     for (const effect of battle.effects) {
       this.drawEffect(ctx, effect);
+    }
+  }
+
+  /**
+   * Рисует FX-атлас заклинания из assets/sprites/fx/. Кадр берётся из клипа
+   * `fx`; отсутствующий атлас просто пропускается — примитивный эффект
+   * drawEffect остаётся как fallback.
+   */
+  drawSpellFx(ctx, battle, layer) {
+    const list = battle?.fx;
+    if (!this.sprites || !Array.isArray(list) || list.length === 0) return;
+
+    for (const fx of list) {
+      const asset = this.sprites.get(fx.assetId);
+      if (!asset || !asset.ready || !asset.image) continue;
+
+      const meta = asset.fx || {};
+      const fxLayer = meta.layer === 'ground' ? 'ground' : 'overlay';
+      if (fxLayer !== layer) continue;
+
+      const frame = this.sprites.frameFor(asset, 'fx', fx.age);
+      if (!frame) continue;
+
+      const p = this.worldToScreen(fx.x, fx.y);
+      const radius = Math.max(0.2, fx.radius || 1);
+      const scale = Number.isFinite(meta.scale) && meta.scale > 0 ? meta.scale : 1;
+      const drawW = Math.max(8, radius * 2 * this.tile * scale);
+      const k = drawW / asset.frameW;
+      const drawH = asset.frameH * k;
+      const dx = p.x - asset.pivot[0] * k;
+      const dy = p.y - asset.pivot[1] * k;
+
+      let alpha;
+      if (fx.loop) {
+        alpha = clamp(fx.age / 0.15, 0, 1) * 0.88;
+      } else {
+        alpha = clamp(fx.age / 0.05, 0, 1) * clamp(fx.ttl / 0.18, 0, 1) * 0.96;
+      }
+      if (alpha <= 0) continue;
+
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        asset.image,
+        frame.sx,
+        frame.sy,
+        asset.frameW,
+        asset.frameH,
+        dx,
+        dy,
+        drawW,
+        drawH,
+      );
+      ctx.restore();
+
+      this.spriteDebug.fx += 1;
+      this.spriteDebug.fxById[fx.assetId] =
+        (this.spriteDebug.fxById[fx.assetId] || 0) + 1;
     }
   }
 

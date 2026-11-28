@@ -507,15 +507,26 @@ body::before {
 
 #elixir-text {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  min-width: clamp(18px, 3vh, 24px);
+  padding: 0 clamp(4px, 0.7vh, 5px);
   display: grid;
   place-items: center;
   z-index: 3;
+  border-radius: 2px;
+  border: 1px solid rgba(4, 13, 17, 0.9);
+  background: linear-gradient(180deg, var(--gold-hot) 0%, var(--gold) 58%, #e8a50f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 3px rgba(0, 0, 0, 0.6);
   font-family: var(--font-mono);
   font-size: clamp(11px, 1.8vh, 14px);
   font-weight: 900;
-  color: #fff;
-  text-shadow: 0 1px 2px #000, 0 0 5px rgba(0, 0, 0, 0.95);
+  line-height: 1.2;
+  color: #241a00;
+  text-shadow: none;
 }
 
 #hand-wrap {
@@ -727,9 +738,10 @@ body::before {
   --role-color: #a9c0ff;
 }
 
-/* Пилотные чиби-карты: idle-кадр атласа как фоновый портрет.
-   Контент карточки (стоимость, имя, роль) остаётся поверх и читается
-   благодаря затемняющему градиенту. Остальные 8 карт не затрагиваются. */
+/* Все 12 чиби-карт: кадр атласа (idle, у FX — выразительный кадр)
+   как фоновый портрет. Контент карточки (стоимость, имя, роль) остаётся
+   поверх и читается благодаря затемняющему градиенту. Если атлас не
+   загрузился, класс не добавляется и остаётся иконка типа. */
 .card--sprite {
   background:
     linear-gradient(
@@ -757,16 +769,30 @@ body::before {
 }
 
 .card:disabled {
-  opacity: 0.56;
-  filter: saturate(0.42) brightness(0.82);
+  /* Не приглушаем всю карточку opacity/filter: при opacity .56 подписи
+     ролей падают до 3,5–4,3:1. Затемняем только фон псевдоэлементом,
+     оставляя имя и роль в полном контрасте. */
+  opacity: 1;
+  filter: none;
   cursor: default;
+  border-color: rgba(230, 248, 245, 0.14);
+  border-top-color: rgba(230, 248, 245, 0.22);
+}
+
+.card:disabled:hover {
+  border-color: rgba(230, 248, 245, 0.14);
+  border-top-color: rgba(230, 248, 245, 0.22);
 }
 
 .card:disabled::before {
   background:
-    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.34) 0 5px, transparent 5px 11px),
-    linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, 0.3));
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.42) 0 5px, transparent 5px 11px),
+    linear-gradient(180deg, rgba(2, 8, 11, 0.28) 0%, rgba(2, 8, 11, 0.66) 100%);
   opacity: 1;
+}
+
+.card:disabled .card-role {
+  background: rgba(2, 8, 11, 0.82);
 }
 
 .card.selected {

@@ -169,6 +169,27 @@ export function parseSpriteManifest(raw, manifestUrl = '') {
     const pivotX = Number.isFinite(pivot[0]) ? pivot[0] : frameW / 2;
     const pivotY = Number.isFinite(pivot[1]) ? pivot[1] : frameH;
 
+    // FX-атласы (снаряды заклинаний) адресуются отдельным блоком: слой,
+    // привязка к земле и множитель размера относительно радиуса карты.
+    const rawFx = sprite.fx && typeof sprite.fx === 'object'
+      ? sprite.fx
+      : entry.fx && typeof entry.fx === 'object'
+        ? entry.fx
+        : null;
+    const fx = rawFx
+      ? {
+          anchor: rawFx.anchor === 'bottom' ? 'bottom' : 'center',
+          layer: rawFx.layer === 'ground' ? 'ground' : 'overlay',
+          loop: rawFx.loop === true,
+          scale: positiveNumber(rawFx.scale) || 1,
+        }
+      : null;
+    const portraitFrame = Number.isInteger(sprite.portraitFrame)
+      ? Math.max(0, sprite.portraitFrame)
+      : Number.isInteger(entry.portraitFrame)
+        ? Math.max(0, entry.portraitFrame)
+        : 0;
+
     assets.set(entry.id, {
       id: entry.id,
       kind: typeof entry.kind === 'string' ? entry.kind : 'character',
@@ -179,6 +200,8 @@ export function parseSpriteManifest(raw, manifestUrl = '') {
       rows,
       pivot: [pivotX, pivotY],
       clips,
+      fx,
+      portraitFrame,
       file,
       url: resolveUrl(file, manifestUrl),
       atlasWidth: positiveInteger(sprite.atlasWidth ?? entry.atlasWidth) || frameW * columns,
@@ -238,6 +261,7 @@ export class SpriteLibrary {
     this.error = null;
     this._loadPromise = null;
     this._portraits = new Map();
+    this._alphaBounds = new Map();
   }
 
   load() {
@@ -309,7 +333,10 @@ export class SpriteLibrary {
     return Array.from(this.assets.keys());
   }
 
-  /** Клип по имени; отсутствующий клип всегда падает в idle. */
+  /**
+   * Клип по имени: отсутствующий клип падает в idle, а у FX-атласа без idle —
+   * в первый доступный клип. Алиасы (walk/win зданий) разворачиваются в цель.
+   */
   clip(assetOrId, state = 'idle') {
     const asset =
       typeof assetOrId === 'string' ? this.get(assetOrId) : assetOrId;
@@ -322,6 +349,7 @@ export class SpriteLibrary {
       clip = asset.clips.get(clip.alias) || clip;
     }
     if (!clip) clip = asset.clips.get('idle') || null;
+    if (!clip) clip = asset.clips.values().next().value || null;
     return clip;
   }
 
@@ -355,7 +383,81 @@ export class SpriteLibrary {
   }
 
   /**
-   * Idle-кадр как data URL для портрета в HUD. Вне браузера возвращает null.
+   * Кадр для портрета: idle у персонажей/зданий, fx у заклинаний.
+   * portraitFrame из манифеста выбирает выразительный кадр FX (по умолчанию 0).
+   */
+  portraitFrameFor(asset) {
+    if (!asset) return null;
+    const clip =
+      asset.clips.get('idle') ||
+      asset.clips.get('fx') ||
+      asset.clips.values().next().value ||
+      null;
+    if (!clip) return null;
+    const index = Math.min(
+      Math.max(0, Number.isInteger(asset.portraitFrame) ? asset.portraitFrame : 0),
+      clip.frames - 1,
+    );
+    return {
+      clip,
+      index,
+      sx: (clip.col + index) * asset.frameW,
+      sy: clip.row * asset.frameH,
+      sw: asset.frameW,
+      sh: asset.frameH,
+    };
+  }
+
+  /** Bounding box непрозрачных пикселей кадра: убирает пустые поля атласа. */
+  alphaBounds(asset, frame) {
+    if (typeof document === 'undefined' || !asset?.image) return null;
+    const key = `${asset.id}:${frame.sx}:${frame.sy}`;
+    if (this._alphaBounds.has(key)) return this._alphaBounds.get(key);
+
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = asset.frameW;
+      canvas.height = asset.frameH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(
+        asset.image,
+        frame.sx,
+        frame.sy,
+        asset.frameW,
+        asset.frameH,
+        0,
+        0,
+        asset.frameW,
+        asset.frameH,
+      );
+      const data = ctx.getImageData(0, 0, asset.frameW, asset.frameH).data;
+      let minX = asset.frameW;
+      let minY = asset.frameH;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < asset.frameH; y += 1) {
+        for (let x = 0; x < asset.frameW; x += 1) {
+          if (data[(y * asset.frameW + x) * 4 + 3] <= 8) continue;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      const bounds =
+        maxX < minX || maxY < minY
+          ? null
+          : { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+      this._alphaBounds.set(key, bounds);
+      return bounds;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Кадр-портрет как data URL для HUD. Вне браузера возвращает null.
    * Кэшируется по id/размеру и не влияет на бой.
    */
   portraitDataUrl(id, size = 64) {
@@ -365,7 +467,7 @@ export class SpriteLibrary {
     if (typeof document === 'undefined' || !this.has(id)) return null;
 
     const asset = this.get(id);
-    const frame = this.frameFor(asset, 'idle', 0);
+    const frame = this.portraitFrameFor(asset);
     if (!frame) return null;
 
     try {
@@ -376,16 +478,27 @@ export class SpriteLibrary {
       if (!ctx) return null;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
+
+      const full = { x: 0, y: 0, w: asset.frameW, h: asset.frameH };
+      const bounds = this.alphaBounds(asset, frame) || full;
+      const pad = Math.max(1, Math.round(size * 0.06));
+      const box = Math.max(1, size - pad * 2);
+      const scale = Math.min(box / bounds.w, box / bounds.h);
+      const drawW = Math.max(1, bounds.w * scale);
+      const drawH = Math.max(1, bounds.h * scale);
+      const dx = (size - drawW) / 2;
+      const dy = (size - drawH) / 2;
+
       ctx.drawImage(
         asset.image,
-        frame.sx,
-        frame.sy,
-        asset.frameW,
-        asset.frameH,
-        0,
-        0,
-        size,
-        size,
+        frame.sx + bounds.x,
+        frame.sy + bounds.y,
+        bounds.w,
+        bounds.h,
+        dx,
+        dy,
+        drawW,
+        drawH,
       );
       const url = canvas.toDataURL('image/png');
       this._portraits.set(key, url);

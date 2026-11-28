@@ -14,6 +14,13 @@ import { getWorld } from './runtime.js';
 const PLAYER = 'player';
 const ENEMY = 'enemy';
 
+/** Карты заклинаний, у которых есть PNG-атлас эффекта в assets/sprites/fx/. */
+const FX_CARDS = Object.freeze({
+  saltSquall: 'saltSquall',
+  thunderstrike: 'thunderstrike',
+  saltVeil: 'saltVeil',
+});
+
 function otherTeam(team) {
   return team === PLAYER ? ENEMY : PLAYER;
 }
@@ -101,6 +108,8 @@ export class Battle {
     this.pendingSpells = [];
     this.zones = [];
     this.effects = [];
+    // Чисто визуальные FX заклинаний: не участвуют в уроне, радиусах и таймингах.
+    this.fx = [];
 
     this.time = world.match.regularDuration;
     this.elapsed = 0;
@@ -193,6 +202,7 @@ export class Battle {
     this.updateTowers(dt);
     this.updatePendingSpells(dt);
     this.updateZones(dt);
+    this.updateFx(dt);
     this.updateProjectiles(dt);
     this.cleanup(dt);
     this.checkCrowns();
@@ -564,6 +574,42 @@ export class Battle {
       t: card.effect.kind === 'slow' ? 0.5 : 0.6,
       cardName: card.name,
     });
+
+    // Визуальный слой заклинания. Спавн строго после той же задержки, что и
+    // боевое разрешение: урон, радиус и тайминги не меняются.
+    this.spawnSpellFx(card, x, y, radius);
+  }
+
+  /**
+   * Ставит в очередь FX-атлас для заклинания. saltSquall/thunderstrike —
+   * one-shot в точке попадания, saltVeil — looping-зона на время эффекта.
+   */
+  spawnSpellFx(card, x, y, radius) {
+    const assetId = FX_CARDS[card.id];
+    if (!assetId) return null;
+
+    const loop = assetId === 'saltVeil';
+    const fx = {
+      id: `${assetId}-${this.elapsed.toFixed(2)}-${this.fx.length}`,
+      assetId,
+      x,
+      y,
+      radius,
+      loop,
+      age: 0,
+      ttl: loop ? Math.max(0.75, card.duration || 0.75) : 0.55,
+    };
+    this.fx.push(fx);
+    return fx;
+  }
+
+  updateFx(dt) {
+    if (!this.fx.length) return;
+    for (const fx of this.fx) {
+      fx.age += dt;
+      fx.ttl -= dt;
+    }
+    this.fx = this.fx.filter((fx) => fx.ttl > 0);
   }
 
   updateZones(dt) {

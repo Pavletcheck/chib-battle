@@ -134,7 +134,7 @@
     "color": "#E0602F",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/giant.png",
+      "sprite": "assets/sprites/chibi/giant.png",
       "model": null,
       "height": 2.4,
       "scale": 1.35,
@@ -172,7 +172,7 @@
     "color": "#1B6F78",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/glasswing.png",
+      "sprite": "assets/sprites/chibi/glasswing.png",
       "model": null,
       "height": 1.8,
       "scale": 1,
@@ -210,7 +210,7 @@
     "color": "#E0602F",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/riveter.png",
+      "sprite": "assets/sprites/chibi/riveter.png",
       "model": null,
       "height": 1.7,
       "scale": 1.05,
@@ -247,7 +247,7 @@
     "color": "#F7F1E3",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/salt-squall.png",
+      "sprite": "assets/sprites/fx/saltSquall.png",
       "model": null,
       "height": 1,
       "scale": 1,
@@ -284,7 +284,7 @@
     "color": "#FFC93C",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/thunderstrike.png",
+      "sprite": "assets/sprites/fx/thunderstrike.png",
       "model": null,
       "height": 1,
       "scale": 1,
@@ -322,7 +322,7 @@
     "color": "#4B2E4F",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/salt-veil.png",
+      "sprite": "assets/sprites/fx/saltVeil.png",
       "model": null,
       "height": 1,
       "scale": 1,
@@ -401,7 +401,7 @@
     "color": "#FFC93C",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/salt-well.png",
+      "sprite": "assets/sprites/chibi/saltWell.png",
       "model": null,
       "height": 1.8,
       "scale": 1,
@@ -447,7 +447,7 @@
     "color": "#1B6F78",
     "visual": {
       "style": "anime-chibi",
-      "sprite": "assets/sprites/lighthouse-keeper.png",
+      "sprite": "assets/sprites/chibi/lighthouseKeeper.png",
       "model": null,
       "height": 1.8,
       "scale": 1.05,

@@ -3,6 +3,8 @@
  * кнопка способности героя и короткие сообщения об ошибках постановки.
  * Карты читаются из runtime-модели боя, а не из захардкоженного списка.
  */
+import { focusElement, setInert, trapFocus } from './focus.js';
+
 const ROLE_META = Object.freeze({
   ground: { key: 'ground', icon: '⬟', label: 'земля' },
   air: { key: 'air', icon: '△', label: 'воздух' },
@@ -101,6 +103,8 @@ export class HUD {
     this.resumeButtonEl = resumeButtonEl;
     this.pauseMenuButtonEl = pauseMenuButtonEl;
     this.deckButtonEl = deckButtonEl;
+    this.againButtonEl = document.getElementById('again-btn') || null;
+    this.bottomEl = pauseButtonEl?.closest('#bottom') || null;
     this.sprites = sprites || null;
     this.elixirMeterEl = elixirFill?.closest('#elixir') || null;
     this.pauseIconEl = pauseButtonEl?.querySelector('.pause-icon') || null;
@@ -121,6 +125,8 @@ export class HUD {
     this.selectedIndex = null;
     this.paused = false;
     this.handSignature = '';
+    this.pauseTrap = null;
+    this.resultTrap = null;
 
     this.lastElixirPercent = -1;
     this.lastElixirFloor = -1;
@@ -130,10 +136,9 @@ export class HUD {
     this.lastHeroSignature = '';
     this.toastTimer = 0;
 
-    document.getElementById('again-btn')?.addEventListener('click', () => {
+    this.againButtonEl?.addEventListener('click', () => {
       this.onRestart?.();
     });
-
     this.deckButtonEl?.addEventListener('click', () => {
       this.onExit?.();
     });
@@ -170,10 +175,22 @@ export class HUD {
     this.lastHeroSignature = '';
     this.setPaused(false);
     this.renderHand();
+    this.focusBattleStart();
+  }
+
+  /** HUD можно трогать только в активном бою; в меню, паузе и результате — нет. */
+  setHudInert(value) {
+    setInert(this.bottomEl, Boolean(value));
+  }
+
+  /** После старта боя и рестарта фокус остаётся на видимом HUD. */
+  focusBattleStart() {
+    focusElement(this.pauseButtonEl);
   }
 
   setPaused(paused) {
     const active = Boolean(paused);
+    const wasPaused = this.paused;
     this.paused = active;
 
     this.pauseButtonEl?.classList.toggle('paused', active);
@@ -186,17 +203,31 @@ export class HUD {
     this.pauseOverlayEl?.classList.toggle('hidden', !active);
 
     if (active) {
-      this.resumeButtonEl?.focus?.({ preventScroll: true });
-    } else if (
-      this.resumeButtonEl &&
-      typeof document !== 'undefined' &&
-      document.activeElement === this.resumeButtonEl
-    ) {
-      // Не оставляем фокус на скрытой кнопке после возобновления.
-      this.pauseButtonEl?.focus?.({ preventScroll: true });
+      this.setHudInert(true);
+      if (!this.pauseTrap) {
+        this.pauseTrap = trapFocus(this.pauseOverlayEl, {
+          initialFocus: this.resumeButtonEl,
+          returnFocus: this.pauseButtonEl,
+          onEscape: () => {
+            // Закрываем паузу штатным переключателем, чтобы main.js
+            // остановил/снял паузу и вернул фокус на кнопку паузы.
+            this.pauseTrap?.release();
+            this.pauseTrap = null;
+            this.onTogglePause?.();
+          },
+        });
+      }
+    } else {
+      const hadTrap = Boolean(this.pauseTrap);
+      this.pauseTrap?.release();
+      this.pauseTrap = null;
+
+      if (this.battle && !this.battle.ended) {
+        this.setHudInert(false);
+        if (wasPaused || hadTrap) focusElement(this.pauseButtonEl);
+      }
     }
   }
-
 
   selectedCard() {
     if (!this.battle || this.selectedIndex == null) return null;
@@ -241,14 +272,18 @@ export class HUD {
           `${name}, ${card.typeLabel}, ${sparkLabel(card.cost)}, цель: ${this.roleLabel(card)}`,
         );
         button.title = `${name}. ${card.description || ''}`.trim();
-        // Пилотные карты получают idle-кадр атласа как фоновый портрет.
-        // Остальные 8 карт сохраняют иконку типа и цветную подложку.
+        // Все 12 карт получают кадр-портрет из атласа (idle / первый кадр FX).
+        // Если атлас не загрузился, остаётся иконка типа и цветная подложка.
+        let portrait = null;
         if (this.sprites?.has(card.id)) {
-          const portrait = this.sprites.portraitDataUrl(card.id, 64);
-          if (portrait) {
-            button.classList.add('card--sprite');
-            button.style.setProperty('--card-portrait', `url("${portrait}")`);
-          }
+          portrait = this.sprites.portraitDataUrl(card.id, 64);
+        }
+        if (portrait) {
+          button.classList.add('card--sprite');
+          button.style.setProperty('--card-portrait', `url("${portrait}")`);
+          button.dataset.sprite = 'portrait';
+        } else {
+          button.dataset.sprite = 'icon';
         }
         // Длинные имена («Генератор») на 640×360 чуть уже колонки: отдельный
         // класс уменьшает кегль и трекинг, не затрагивая остальные 11 имён.
@@ -446,9 +481,20 @@ export class HUD {
     this.bannerEl.classList.toggle('banner--win', result === 'win');
     this.bannerEl.classList.toggle('banner--loss', result === 'loss');
     this.bannerEl.classList.toggle('banner--draw', result === 'draw');
+
+    // Результат — модальный диалог: HUD под ним недоступен, первый фокус
+    // на «Ещё бой», Tab ходит только между кнопками баннера.
+    this.setHudInert(true);
+    this.resultTrap?.release();
+    this.resultTrap = trapFocus(this.bannerEl, {
+      initialFocus: this.againButtonEl,
+      returnFocus: this.againButtonEl,
+    });
   }
 
   hideBanner() {
+    this.resultTrap?.release();
+    this.resultTrap = null;
     this.bannerEl.classList.add('hidden');
   }
 }

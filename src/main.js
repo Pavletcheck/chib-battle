@@ -5,6 +5,7 @@ import { Canvas2DRenderer } from './game/renderer.js';
 import { SpriteLibrary } from './game/sprites.js';
 import { Battle } from './game/battle.js';
 import { HUD } from './ui/hud.js';
+import { setInert } from './ui/focus.js';
 import { createLoop } from './core/loop.js';
 import { bindPointer } from './core/input.js';
 import { initYandex, cloudLoad, cloudSave, showFullscreen } from './platform/yandex.js';
@@ -19,6 +20,7 @@ const errorEl = document.getElementById('load-error');
 const errorTextEl = document.getElementById('load-error-text');
 const playBtn = document.getElementById('play-btn');
 const deckSelect = document.getElementById('deck-select');
+const bottomEl = document.getElementById('bottom');
 
 document.getElementById('retry-btn')?.addEventListener('click', () => {
   window.location.reload();
@@ -88,6 +90,8 @@ function showLoadError(error) {
   loadingEl.classList.add('hidden');
   menuEl.classList.add('hidden');
   errorEl.classList.remove('hidden');
+  // HUD под экраном ошибки не должен ловить Tab и попадать в дерево доступности.
+  setInert(bottomEl, true);
   errorTextEl.textContent = localizeLoadError(error);
   if (error) console.error('Не удалось загрузить данные игры:', error);
 }
@@ -123,7 +127,11 @@ function returnToMenu() {
   hud?.hideBanner();
   pointer = null;
   menuEl.classList.remove('hidden');
+  // Меню лежит поверх HUD: пока оно открыто, карты и кнопки боя
+  // не должны получать фокус (P1 — невидимые остановки Tab).
+  setInert(bottomEl, true);
   renderStats();
+  deckSelect?.focus?.({ preventScroll: true });
 }
 
 function startBattle() {
@@ -217,6 +225,7 @@ async function boot() {
   loadingEl.classList.remove('hidden');
   errorEl.classList.add('hidden');
   menuEl.classList.add('hidden');
+  setInert(bottomEl, true);
   if (playBtn) playBtn.disabled = true;
 
   try {
@@ -298,6 +307,7 @@ async function boot() {
 
   loadingEl.classList.add('hidden');
   menuEl.classList.remove('hidden');
+  setInert(bottomEl, true);
   playBtn.disabled = false;
   renderStats();
 

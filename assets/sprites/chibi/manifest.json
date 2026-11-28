@@ -1,9 +1,9 @@
 {
-  "version": "chibi-runtime-1.0.0",
-  "generated": "2026-11-27",
+  "version": "chibi-runtime-1.2.0",
+  "generated": "2026-11-28",
   "source": "assets/models/chibi/manifest.json",
-  "note": "Runtime-only sprite subset for the web build. No .blend/.glb, previews or source manifest paths are referenced from here. Asset ids are stable; display names live in the game data layer.",
-  "pivot": "feet at (pivot[0], pivot[1]) inside every frame",
+  "note": "Runtime-only sprite subset for the web build. Battle atlases live in assets/sprites/chibi/, spell FX atlases in assets/sprites/fx/. No .blend/.glb, previews or source manifest paths are referenced from here. Asset ids are stable; display names live in the game data layer.",
+  "pivot": "characters/buildings: feet at (pivot[0], pivot[1]) inside every frame; FX: pivot is the ground/centre anchor declared per asset",
   "fps": 30,
   "assets": [
     {
@@ -70,6 +70,90 @@
       ]
     },
     {
+      "id": "giant",
+      "kind": "character",
+      "height": 3.24,
+      "file": "giant.png",
+      "frameW": 160,
+      "frameH": 160,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 960,
+      "atlasHeight": 960,
+      "pivot": [80, 156],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.625, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "glasswing",
+      "kind": "character",
+      "height": 1.8,
+      "file": "glasswing.png",
+      "frameW": 96,
+      "frameH": 96,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 576,
+      "atlasHeight": 576,
+      "pivot": [48, 92],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "riveter",
+      "kind": "character",
+      "height": 1.785,
+      "file": "riveter.png",
+      "frameW": 96,
+      "frameH": 96,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 576,
+      "atlasHeight": 576,
+      "pivot": [48, 92],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "lighthouseKeeper",
+      "kind": "character",
+      "height": 1.89,
+      "file": "lighthouseKeeper.png",
+      "frameW": 96,
+      "frameH": 96,
+      "columns": 6,
+      "rows": 6,
+      "atlasWidth": 576,
+      "atlasHeight": 576,
+      "pivot": [48, 92],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.5, "loop": true, "impact": null },
+        { "name": "walk", "row": 1, "frames": 6, "duration": 0.6, "loop": true, "impact": null },
+        { "name": "attack", "row": 2, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 3, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 4, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 5, "frames": 5, "duration": 0.625, "loop": false, "impact": null }
+      ]
+    },
+    {
       "id": "lightningRod",
       "kind": "building",
       "height": 2.42,
@@ -88,6 +172,81 @@
         { "name": "hit", "row": 2, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
         { "name": "death", "row": 3, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
         { "name": "win", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null, "alias": "idle" }
+      ]
+    },
+    {
+      "id": "saltWell",
+      "kind": "building",
+      "height": 1.8,
+      "file": "saltWell.png",
+      "frameW": 160,
+      "frameH": 160,
+      "columns": 6,
+      "rows": 4,
+      "atlasWidth": 960,
+      "atlasHeight": 640,
+      "pivot": [80, 156],
+      "clips": [
+        { "name": "idle", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null },
+        { "name": "walk", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null, "alias": "idle" },
+        { "name": "attack", "row": 1, "frames": 5, "duration": 0.4167, "loop": false, "impact": 0.4 },
+        { "name": "hit", "row": 2, "frames": 2, "duration": 0.1667, "loop": false, "impact": null },
+        { "name": "death", "row": 3, "frames": 6, "duration": 0.6, "loop": false, "impact": null },
+        { "name": "win", "row": 0, "frames": 4, "duration": 0.6667, "loop": true, "impact": null, "alias": "idle" }
+      ]
+    },
+    {
+      "id": "saltSquall",
+      "kind": "fx",
+      "file": "../fx/saltSquall.png",
+      "frameW": 192,
+      "frameH": 192,
+      "columns": 6,
+      "rows": 1,
+      "atlasWidth": 1152,
+      "atlasHeight": 192,
+      "pivot": [96, 152],
+      "portraitFrame": 3,
+      "worldRadius": 2.4,
+      "fx": { "anchor": "bottom", "scale": 1.35, "layer": "overlay", "loop": false },
+      "clips": [
+        { "name": "fx", "row": 0, "frames": 6, "duration": 0.5, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "thunderstrike",
+      "kind": "fx",
+      "file": "../fx/thunderstrike.png",
+      "frameW": 192,
+      "frameH": 192,
+      "columns": 6,
+      "rows": 1,
+      "atlasWidth": 1152,
+      "atlasHeight": 192,
+      "pivot": [96, 176],
+      "portraitFrame": 3,
+      "worldRadius": 3.0,
+      "fx": { "anchor": "bottom", "scale": 1.15, "layer": "overlay", "loop": false },
+      "clips": [
+        { "name": "fx", "row": 0, "frames": 6, "duration": 0.5, "loop": false, "impact": null }
+      ]
+    },
+    {
+      "id": "saltVeil",
+      "kind": "fx",
+      "file": "../fx/saltVeil.png",
+      "frameW": 192,
+      "frameH": 192,
+      "columns": 6,
+      "rows": 1,
+      "atlasWidth": 1152,
+      "atlasHeight": 192,
+      "pivot": [96, 96],
+      "portraitFrame": 0,
+      "worldRadius": 4.0,
+      "fx": { "anchor": "center", "scale": 1.0, "layer": "ground", "loop": true },
+      "clips": [
+        { "name": "fx", "row": 0, "frames": 6, "duration": 0.75, "loop": true, "impact": null }
       ]
     }
   ]

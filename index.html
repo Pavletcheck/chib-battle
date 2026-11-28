@@ -31,7 +31,7 @@
         </div>
       </div>
 
-      <div id="banner" class="hidden chib-panel" data-result="win" role="status" aria-live="assertive">
+      <div id="banner" class="hidden chib-panel" data-result="win" role="dialog" aria-modal="true" aria-live="assertive" aria-labelledby="banner-title" aria-describedby="banner-sub" tabindex="-1">
         <div id="banner-emblem" class="banner-emblem" aria-hidden="true"></div>
         <p class="panel-kicker">CHIB ARENA · ФИНАЛЬНЫЙ СВИСТОК</p>
         <h2 id="banner-title">Победа!</h2>
@@ -43,7 +43,7 @@
       </div>
     </div>
 
-    <div id="bottom" aria-label="Панель боя">
+    <div id="bottom" aria-label="Панель боя" inert>
       <div id="match-info" class="chib-panel">
         <div id="timer" aria-live="polite" aria-label="Таймер боя">3:00</div>
         <button id="pause-btn" class="pause-btn" type="button" aria-label="Пауза" title="Пауза" aria-pressed="false">
