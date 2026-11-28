@@ -127,6 +127,7 @@ export class MetaScreens {
     onBuyOffer,
     showToast,
     onPlay,
+    onTutorial,
   }) {
     this.getSave = getSave;
     this.getWorld = getWorld;
@@ -137,6 +138,7 @@ export class MetaScreens {
     this.onBuyOffer = onBuyOffer;
     this.showToast = showToast;
     this.onPlay = onPlay;
+    this.onTutorial = onTutorial;
 
     this.menuEl = document.getElementById('menu');
     this.bottomEl = document.getElementById('bottom');
@@ -161,6 +163,7 @@ export class MetaScreens {
     this.arenasBtn = document.getElementById('arenas-btn');
     this.questsBtn = document.getElementById('quests-btn');
     this.shopBtn = document.getElementById('shop-btn');
+    this.tutorialBtn = document.getElementById('tutorial-btn');
     this.arenasBadgeEl = document.getElementById('arenas-badge');
     this.questsBadgeEl = document.getElementById('quests-badge');
     this.shopBadgeEl = document.getElementById('shop-badge');
@@ -224,6 +227,7 @@ export class MetaScreens {
     this.arenasBtn?.addEventListener('click', () => this.openArenas(this.arenasBtn));
     this.questsBtn?.addEventListener('click', () => this.openQuests(this.questsBtn));
     this.shopBtn?.addEventListener('click', () => this.openShop(this.shopBtn));
+    this.tutorialBtn?.addEventListener('click', () => this.onTutorial?.());
 
     this.collectionCloseBtn?.addEventListener('click', () => this.closeCollection());
     this.collectionBackBtn?.addEventListener('click', () => this.backToCollectionGrid());

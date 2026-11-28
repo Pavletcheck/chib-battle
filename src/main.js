@@ -6,6 +6,7 @@ import { SpriteLibrary } from './game/sprites.js';
 import { Battle } from './game/battle.js';
 import { HUD } from './ui/hud.js';
 import { MetaScreens } from './ui/metaScreens.js';
+import { TutorialUI } from './ui/tutorial.js';
 import { setInert } from './ui/focus.js';
 import { createLoop } from './core/loop.js';
 import { bindPointer } from './core/input.js';
@@ -16,14 +17,20 @@ import {
   buyOffer,
   claimArenaReward,
   claimQuest,
+  completeTutorial,
   ensureValidDeck,
   getArenaState,
   getBuffs,
   getDailyOffers,
   getQuestBoard,
+  getTutorialBattleConfig,
   normalizeSave,
   recordBattle,
+  resetTutorial,
   setDeck,
+  setTutorialStep,
+  shouldShowTutorial,
+  startTutorial,
   unlockCard,
   validateDeck,
 } from './meta/profile.js';
@@ -67,22 +74,25 @@ function localizeLoadError(error) {
 }
 
 /**
- * Бой всегда идёт колодой из профиля (сейв v2). Если сохранённая колода
+ * Обычный бой идёт колодой из профиля (сейв v4). Если сохранённая колода
  * невалидна (повреждённый сейв, закрытая карта), она чинится безопасным
- * дефолтом. Отладочный setDeck на localhost тоже проходит через setDeck
- * и сохраняется, поэтому скрытой подмены колоды нет.
+ * дефолтом. Учебный бой берёт фиксированную колоду из getTutorialBattleConfig
+ * и не вызывает ensureValidDeck. Отладочный setDeck на localhost тоже проходит
+ * через setDeck и сохраняется, поэтому скрытой подмены колоды нет.
  */
 let save = loadLocal();
 let world = null;
 let renderer = null;
 let hud = null;
 let metaScreens = null;
+let tutorialUI = null;
 let battle = null;
 let loop = null;
 let sprites = null;
 let matches = 0;
 let pointer = null;
 let paused = false;
+let tutorialBattle = false;
 
 function persistProfile({ saved = false } = {}) {
   saveLocal(save);
@@ -122,6 +132,8 @@ function setPaused(value) {
 function returnToMenu() {
   paused = false;
   if (loop) loop.stop();
+  tutorialBattle = false;
+  tutorialUI?.stopBattle();
   hud?.setPaused(false);
   hud?.hideBanner();
   pointer = null;
@@ -131,9 +143,49 @@ function returnToMenu() {
   setInert(bottomEl, true);
   metaScreens?.renderProfile();
   deckMenuBtn?.focus?.({ preventScroll: true });
+  // Если обучение ещё не завершено, вход «Первые 5 минут» снова доступен.
+  tutorialUI?.openIntroIfNeeded();
 }
 
-function startBattle() {
+/** Запуск первого боя: состояние шагов уже готово в сейве v4. */
+function beginTutorial({ reset = false } = {}) {
+  if (!world || !hud) return null;
+  if (reset) resetTutorial(save);
+  const started = startTutorial(save);
+  if (!started.ok) {
+    hud.showToast(started.message || 'Не удалось начать обучение');
+    return started;
+  }
+
+  persistProfile({ saved: true });
+  tutorialUI?.closeIntro();
+  startBattle({ tutorial: true });
+  return started;
+}
+
+/** Подсказка шага меняет только сейв и UI; бой и правила не затрагиваются. */
+function advanceTutorial(step) {
+  if (!tutorialBattle) return { ok: false, code: 'not_in_tutorial' };
+  const result = setTutorialStep(save, step);
+  if (result.ok) {
+    persistProfile({ saved: true });
+    tutorialUI?.syncStep(result.step);
+  }
+  return result;
+}
+
+/** Пропуск закрывает награду навсегда и возвращает в меню без монет. */
+function skipTutorial() {
+  tutorialBattle = false;
+  if (loop) loop.stop();
+  const outcome = completeTutorial(save, { skipped: true });
+  persistProfile({ saved: true });
+  returnToMenu();
+  hud?.showToast('Обучение пропущено', 'info');
+  return outcome;
+}
+
+function startBattle({ tutorial = false } = {}) {
   if (!world || !hud) return;
   if (loop) loop.stop();
 
@@ -142,13 +194,23 @@ function startBattle() {
   paused = false;
   hud.setPaused(false);
   pointer = null;
+  tutorialBattle = Boolean(tutorial);
 
-  battle = new Battle({
-    world,
-    deck: selectedDeck(),
-    onEnd: onBattleEnd,
-  });
+  const options = { world, onEnd: onBattleEnd };
+  if (tutorial) {
+    // Учебный бой не берёт колоду профиля и не вызывает ensureValidDeck.
+    options.tutorial = getTutorialBattleConfig(save);
+  } else {
+    options.deck = selectedDeck();
+  }
+  battle = new Battle(options);
   hud.setBattle(battle);
+
+  if (tutorial) {
+    tutorialUI?.startBattle(battle);
+  } else {
+    tutorialUI?.stopBattle();
+  }
 
   loop = createLoop(
     (dt) => {
@@ -157,6 +219,7 @@ function startBattle() {
     () => {
       if (!battle) return;
       hud.update();
+      tutorialUI?.update();
       renderer.draw(battle, {
         selectedCard: hud.selectedCard(),
         pointer,
@@ -175,6 +238,24 @@ function onBattleEnd(result) {
 
   paused = false;
   hud?.setPaused(false);
+
+  // Учебный бой не начисляет кубки и не трогает recordBattle. Награда
+  // онбординга начисляется только победой и только один раз.
+  if (tutorialBattle) {
+    tutorialBattle = false;
+    if (battle) renderer?.draw(battle, { celebrate: true });
+
+    if (result.win) {
+      const outcome = completeTutorial(save);
+      persistProfile({ saved: true });
+      tutorialUI?.showResult('win', outcome);
+    } else {
+      tutorialUI?.showResult('loss', { coins: save.profile.coins });
+    }
+
+    matches += 1;
+    return;
+  }
 
   // Единственное место, где бой меняет экономику профиля.
   const reward = recordBattle(save, result);
@@ -213,6 +294,7 @@ function onPointerDown({ x, y }) {
   const result = battle.playCard(hud.selectedIndex, x, y);
   if (result.ok) {
     hud.clearSelection();
+    tutorialUI?.notifyPlay(result);
   } else {
     hud.showToast(result.reason || 'Здесь нельзя ставить карту');
   }
@@ -307,6 +389,16 @@ async function boot() {
     },
     showToast: (message, kind) => hud?.showToast(message, kind),
     onPlay: () => startBattle(),
+    onTutorial: () => beginTutorial({ reset: true }),
+  });
+
+  tutorialUI = new TutorialUI({
+    getSave: () => save,
+    onStart: () => beginTutorial(),
+    onAdvance: (step) => advanceTutorial(step),
+    onSkipConfirm: () => skipTutorial(),
+    onResultMenu: () => returnToMenu(),
+    onResultAgain: () => beginTutorial(),
   });
 
   bindPointer(canvas, onPointerDown, renderer, {
@@ -342,6 +434,7 @@ async function boot() {
   setInert(bottomEl, true);
   playBtn.disabled = false;
   metaScreens.renderProfile();
+  if (shouldShowTutorial(save)) tutorialUI.openIntroIfNeeded();
 
   initYandex().then(async () => {
     const cloud = await cloudLoad();
@@ -353,6 +446,7 @@ async function boot() {
       save = cloudData;
       saveLocal(save);
       metaScreens?.refresh();
+      tutorialUI?.refreshIntro();
     }
   });
 
@@ -376,10 +470,19 @@ async function boot() {
       get ui() {
         return metaScreens;
       },
+      get tutorialUI() {
+        return tutorialUI;
+      },
+      get tutorialBattle() {
+        return tutorialBattle;
+      },
       get sprites() {
         return sprites;
       },
       startBattle,
+      beginTutorial,
+      advanceTutorial: (step) => advanceTutorial(step),
+      skipTutorial: () => skipTutorial(),
       setPaused,
       pause: () => setPaused(true),
       resume: () => setPaused(false),

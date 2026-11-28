@@ -3,10 +3,10 @@
  *
  * Здесь нет DOM, localStorage и обращения к сети: это чистые функции, которые
  * одинаково работают в браузере и в Node (tools/meta/test_profile.js).
- * Сейв v3 — единственный источник правды:
+ * Сейв v4 — единственный источник правды:
  *
  *   {
- *     version: 3,
+ *     version: 4,
  *     lastSeen: <ms>,
  *     profile: {
  *       name, coins, trophies, wins, losses, draws,
@@ -17,10 +17,14 @@
  *       quests: { date, progress, claimed, streak, maxStreak, bonusPaid, bonus },
  *       shop: { date, offers },
  *       buffs: { doubleCoins, coinSurge }
+ *     },
+ *     tutorial: {
+ *       done, skipped, step, rewardClaimed, completedAt
  *     }
  *   }
  *
- * Арены, задания и магазин живут в retention.js; общие константы — в core.js.
+ * Арены, задания и магазин живут в retention.js; состояние первого запуска и
+ * версия сейва — в tutorial.js; общие константы — в core.js.
  * Все мутирующие функции принимают объект сейва и меняют его на месте;
  * вызывающая сторона сама решает, когда писать сейв на диск.
  */
@@ -32,12 +36,16 @@ import {
   HERO_CARD_IDS,
   LOCKED_CARDS,
   REWARDS,
-  SAVE_VERSION,
   STARTER_CARDS,
   clampInt,
   isDateKey,
   localDateKey,
 } from './core.js';
+import {
+  SAVE_VERSION,
+  createDefaultTutorialState,
+  normalizeTutorialState,
+} from './tutorial.js';
 import {
   advanceQuestProgress,
   consumeWinBoosters,
@@ -56,14 +64,45 @@ export {
   LEGACY_V1_SAVE_KEY,
   LOCKED_CARDS,
   REWARDS,
-  SAVE_KEY,
-  SAVE_VERSION,
   STARTER_CARDS,
   clampInt,
   isDateKey,
   localDateKey,
   shiftDateKey,
 } from './core.js';
+
+export {
+  LEGACY_V3_SAVE_KEY,
+  SAVE_KEY,
+  SAVE_VERSION,
+  TUTORIAL_DECK,
+  TUTORIAL_ENEMY_ELIXIR_MAX,
+  TUTORIAL_ENEMY_IDLE_SECONDS,
+  TUTORIAL_ENEMY_INTERVAL_MAX,
+  TUTORIAL_ENEMY_INTERVAL_MIN,
+  TUTORIAL_ENEMY_RETRY_DELAY,
+  TUTORIAL_ENEMY_START_ELIXIR,
+  TUTORIAL_HAND,
+  TUTORIAL_QUEUE,
+  TUTORIAL_REWARD,
+  TUTORIAL_START_ELIXIR,
+  TUTORIAL_STEPS,
+  TUTORIAL_STEP_DEPLOY,
+  TUTORIAL_STEP_DESTROY_TOWER,
+  TUTORIAL_STEP_DONE,
+  TUTORIAL_STEP_SELECT_CARD,
+  TUTORIAL_TOWER_HP_SCALE,
+  completeTutorial,
+  createDefaultTutorialState,
+  ensureTutorial,
+  getTutorialBattleConfig,
+  normalizeTutorialState,
+  resetTutorial,
+  setTutorialStep,
+  shouldShowTutorial,
+  startTutorial,
+  tutorialSnapshot,
+} from './tutorial.js';
 
 export {
   ARENAS,
@@ -132,6 +171,7 @@ export function createDefaultSave(now = Date.now()) {
     lastSeen: 0,
     profile: createDefaultProfile(now),
     meta: createDefaultMeta(now),
+    tutorial: createDefaultTutorialState(now),
   };
 }
 
@@ -204,9 +244,9 @@ function normalizeProfile(raw, now, fallback) {
 }
 
 /**
- * Приводит любой вход к безопасному сейву v3. Никогда не бросает исключение.
- * v2 сохраняет монеты, кубки, карты, колоду, статистику и firstWinDate;
- * блок meta при первом запуске создаётся дефолтным.
+ * Приводит любой вход к безопасному сейву v4. Никогда не бросает исключение.
+ * v3 сохраняет профиль и meta, v2 — монеты, кубки, карты, колоду, статистику
+ * и firstWinDate; недостающие блоки создаются дефолтными.
  */
 export function normalizeSave(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -221,6 +261,7 @@ export function normalizeSave(raw, now = Date.now()) {
   const save = createDefaultSave(now);
   save.profile = normalizeProfile(raw.profile, now, save.profile);
   save.meta = normalizeMeta(raw.meta, now);
+  save.tutorial = normalizeTutorialState(raw.tutorial, now);
   save.lastSeen = clampInt(raw.lastSeen, 0);
   save.version = SAVE_VERSION;
   return save;

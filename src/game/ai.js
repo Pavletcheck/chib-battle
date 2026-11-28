@@ -12,13 +12,25 @@ const ENEMY = 'enemy';
 
 export function updateAI(battle, dt) {
   const ai = battle.world.ai;
+  const tutorial = battle.tutorial;
+  const weak = tutorial?.weakAI === true;
+
+  // Первый бой: враг молчит первые секунды, чтобы игрок успел прочитать
+  // подсказки и поставить карты. Таймер не тикает, поэтому после паузы
+  // бот не «выстреливает» накопленным действием мгновенно.
+  if (tutorial) {
+    const idle = Number(tutorial.enemyIdleSeconds);
+    if (Number.isFinite(idle) && battle.elapsed < idle) return;
+  }
 
   battle.aiTimer -= dt;
   if (battle.aiTimer > 0) return;
 
-  if (maybeUseHeroAbility(battle)) return;
+  if (!weak && maybeUseHeroAbility(battle)) return;
 
-  const threat = findThreat(battle, ai);
+  // Слабый туториальный бот не защищается и не ищет угрозу: он просто
+  // изредка ставит карту на своей половине. Обычный бот идёт прежней веткой.
+  const threat = weak ? null : findThreat(battle, ai);
   const plays = [];
 
   for (let index = 0; index < battle.aiHand.length; index += 1) {
@@ -54,19 +66,45 @@ export function updateAI(battle, dt) {
   }
 
   if (!plays.length) {
-    battle.aiTimer = ai.retryDelay;
+    battle.aiTimer = weak ? tutorialRetryDelay(tutorial, ai) : ai.retryDelay;
     return;
   }
 
   const pick = plays[Math.floor(battle.rng() * plays.length)];
   const result = battle.playCard(pick.index, pick.x, pick.y, ENEMY);
   if (!result.ok) {
-    battle.aiTimer = ai.retryDelay;
+    battle.aiTimer = weak ? tutorialRetryDelay(tutorial, ai) : ai.retryDelay;
+    return;
+  }
+
+  if (weak) {
+    battle.aiTimer = tutorialInterval(tutorial, ai, battle.rng());
     return;
   }
 
   battle.aiTimer =
     ai.actionIntervalMin + battle.rng() * (ai.actionIntervalMax - ai.actionIntervalMin);
+}
+
+function tutorialNumber(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function tutorialRetryDelay(tutorial, ai) {
+  return Math.max(0.1, tutorialNumber(tutorial?.enemyRetryDelay, ai.retryDelay));
+}
+
+function tutorialInterval(tutorial, ai, random) {
+  const min = Math.max(
+    0.1,
+    tutorialNumber(tutorial?.enemyIntervalMin, ai.actionIntervalMin * 3),
+  );
+  const max = Math.max(
+    min,
+    tutorialNumber(tutorial?.enemyIntervalMax, ai.actionIntervalMax * 3),
+  );
+  return min + random * (max - min);
 }
 
 function findThreat(battle, ai) {

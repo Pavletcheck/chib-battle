@@ -30,7 +30,7 @@ function clamp(value, min, max) {
 }
 
 export class Battle {
-  constructor({ onEnd, deck, world, rng, shuffle } = {}) {
+  constructor({ onEnd, deck, world, rng, shuffle, tutorial } = {}) {
     this.world = world || getWorld();
     this.onEnd = onEnd;
     this.rng = typeof rng === 'function' ? rng : Math.random;
@@ -38,16 +38,36 @@ export class Battle {
     // сохраняем порядок колоды, чтобы сценарии оставались воспроизводимыми.
     // Реальный бой (Math.random) всегда перемешивает колоду.
     this.shuffleOnStart = shuffle ?? typeof rng !== 'function';
-    this.deck = this.normalizeDeck(deck ?? this.world.deck);
-    this.aiDeck = this.normalizeDeck(deck ?? this.world.deck);
+    // Туториал — единственный режим, который меняет правила боя. Обычный
+    // бой создаёт Battle без этой опции и работает ровно как раньше.
+    this.tutorial = tutorial && typeof tutorial === 'object' ? tutorial : null;
+    // В учебном бою колода берётся из конфига и не зависит от колоды профиля:
+    // сценарий должен оставаться одинаковым при любом сохранении.
+    const deckIds = this.tutorial?.deck ?? deck ?? this.world.deck;
+    this.deck = this.normalizeDeck(deckIds);
+    this.aiDeck = this.normalizeDeck(deckIds);
     this.reset();
   }
 
   /**
    * Колода 8, без дублей; герой допускается максимум один раз.
    * Пустые или неполные колоды добиваются картами из balance/deck.
+   *
+   * Туториал — исключение: учебная колода короткая и содержит два «Слэма»,
+   * поэтому в этом режиме дубли и размер сохраняются как заданы. Обычные
+   * бои проходят через прежнюю ветку без изменений.
    */
   normalizeDeck(input) {
+    if (this.tutorial) {
+      const ids = [];
+      for (const id of input || []) {
+        if (!this.world.cardsById[id]) continue;
+        ids.push(id);
+        if (ids.length >= this.world.match.deckSize) break;
+      }
+      return ids;
+    }
+
     const ids = [];
     const seen = new Set();
     const heroSeen = new Set();
@@ -103,6 +123,7 @@ export class Battle {
     const arena = world.arena;
 
     this.towers = arena.towers.map(makeTower);
+    this.applyTutorialTowerHp();
     this.units = [];
     this.projectiles = [];
     this.pendingSpells = [];
@@ -122,8 +143,8 @@ export class Battle {
     this.crowns = { player: 0, enemy: 0 };
 
     this.elixir = {
-      player: world.elixir.start,
-      enemy: world.elixir.start,
+      player: this.tutorialStartElixir('startElixir', world.elixir.start),
+      enemy: this.tutorialStartElixir('enemyStartElixir', world.elixir.start),
     };
 
     if (this.shuffleOnStart) {
@@ -134,9 +155,54 @@ export class Battle {
     this.queue = this.deck.slice(world.match.handSize);
     this.aiHand = this.aiDeck.slice(0, world.match.handSize);
     this.aiQueue = this.aiDeck.slice(world.match.handSize);
+    this.applyTutorialHand();
     this.aiTimer = world.ai.initialTimer;
 
     this.lastPlayed = null;
+  }
+
+  tutorialStartElixir(key, fallback) {
+    const value = Number(this.tutorial?.[key]);
+    return Number.isFinite(value) ? Math.max(0, value) : fallback;
+  }
+
+  /** Понижает HP только вражеских башен и только в режиме туториала. */
+  applyTutorialTowerHp() {
+    const scale = this.tutorial?.towerHpScale;
+    if (!scale || typeof scale !== 'object') return;
+
+    for (const tower of this.towers) {
+      if (tower.team !== ENEMY) continue;
+      const factor = Number(scale[tower.towerKind]);
+      if (!Number.isFinite(factor) || factor <= 0 || factor >= 1) continue;
+      tower.maxHp = Math.max(1, Math.round(tower.maxHp * factor));
+      tower.hp = tower.maxHp;
+    }
+  }
+
+  /** Фиксированная рука туториала: две одинаковые карты в начале. */
+  applyTutorialHand() {
+    if (!this.tutorial) return;
+
+    const hand = this.tutorialCardList(this.tutorial.hand);
+    if (hand.length > 0) this.hand = hand.slice(0, this.world.match.handSize);
+
+    const queue = this.tutorialCardList(this.tutorial.queue);
+    if (queue.length > 0) this.queue = queue;
+
+    const aiHand = this.tutorialCardList(this.tutorial.hand);
+    if (aiHand.length > 0) this.aiHand = aiHand.slice(0, this.world.match.handSize);
+
+    const aiQueue = this.tutorialCardList(this.tutorial.queue);
+    if (aiQueue.length > 0) this.aiQueue = aiQueue;
+  }
+
+  tutorialCardList(input) {
+    const ids = [];
+    for (const id of input || []) {
+      if (this.world.cardsById[id]) ids.push(id);
+    }
+    return ids;
   }
 
   get elixirMax() {
@@ -194,8 +260,12 @@ export class Battle {
     }
 
     const gain = world.elixir.perSecond * this.elixirMultiplier() * dt;
+    const enemyMax = Number(this.tutorial?.enemyElixirMax);
+    const enemyCap = Number.isFinite(enemyMax)
+      ? Math.max(0, Math.min(world.elixir.max, enemyMax))
+      : world.elixir.max;
     this.elixir.player = Math.min(world.elixir.max, this.elixir.player + gain);
-    this.elixir.enemy = Math.min(world.elixir.max, this.elixir.enemy + gain);
+    this.elixir.enemy = Math.min(enemyCap, this.elixir.enemy + gain);
 
     updateAI(this, dt);
     this.updateUnits(dt);

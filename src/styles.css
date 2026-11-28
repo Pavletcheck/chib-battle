@@ -3319,3 +3319,478 @@ body::before {
     transition: none;
   }
 }
+
+/* ================= Обучение: вход, подсказки, награда ================= */
+
+/* В меню четыре раздела: арены, задания, магазин и повтор обучения. */
+.menu-meta-nav {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Подсветка арены живёт поверх canvas, но не перехватывает ввод. */
+#tutorial-arena {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#tutorial-arena.hidden {
+  display: none;
+}
+
+.tutorial-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.tutorial-zone.is-left {
+  opacity: 1;
+  border-right: 2px dashed rgba(124, 247, 228, 0.6);
+  background: linear-gradient(
+    90deg,
+    rgba(124, 247, 228, 0.16),
+    rgba(124, 247, 228, 0.04) 78%,
+    transparent
+  );
+  box-shadow: inset 0 0 26px rgba(124, 247, 228, 0.14);
+}
+
+.tutorial-zone.is-right {
+  left: 50%;
+  width: 50%;
+  opacity: 1;
+  border-left: 2px dashed rgba(255, 201, 60, 0.62);
+  background: linear-gradient(
+    270deg,
+    rgba(255, 138, 76, 0.16),
+    rgba(255, 138, 76, 0.04) 78%,
+    transparent
+  );
+  box-shadow: inset 0 0 26px rgba(255, 138, 76, 0.14);
+}
+
+.tutorial-towers {
+  position: absolute;
+  inset: 0;
+}
+
+.tutorial-tower {
+  position: absolute;
+  width: clamp(42px, 9vw, 66px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 201, 60, 0.18), transparent 68%);
+  box-shadow:
+    0 0 0 3px rgba(255, 201, 60, 0.14),
+    0 0 22px rgba(255, 201, 60, 0.42);
+  animation: tutorial-ring 1.5s ease-out infinite;
+}
+
+.tutorial-tower::after {
+  content: "БАШНЯ";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 3px);
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #000;
+}
+
+.tutorial-tower[data-alive="false"] {
+  opacity: 0.2;
+  animation: none;
+}
+
+@keyframes tutorial-ring {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(255, 201, 60, 0.38),
+      0 0 18px rgba(255, 201, 60, 0.35);
+  }
+  70% {
+    box-shadow:
+      0 0 0 10px rgba(255, 201, 60, 0),
+      0 0 24px rgba(255, 201, 60, 0.4);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(255, 201, 60, 0),
+      0 0 18px rgba(255, 201, 60, 0.35);
+  }
+}
+
+/* Подсказка шага: только кнопки ловят указатель, арена под текстом активна. */
+#tutorial-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+#tutorial-layer.hidden {
+  display: none;
+}
+
+.tutorial-hint {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: min(76%, 336px);
+  padding: 8px 12px 9px;
+  text-align: left;
+  pointer-events: none;
+  border-color: rgba(255, 201, 60, 0.5);
+  background:
+    linear-gradient(180deg, rgba(40, 34, 12, 0.96), rgba(9, 17, 20, 0.97)),
+    var(--bg-1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 26px rgba(0, 0, 0, 0.5),
+    0 0 20px rgba(255, 201, 60, 0.12);
+}
+
+.tutorial-hint h2 {
+  margin: 1px 0 2px;
+  color: var(--gold-hot);
+  font-size: clamp(14px, 2.4vh, 20px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1.08;
+  text-transform: uppercase;
+}
+
+.tutorial-kicker {
+  margin: 0;
+  color: var(--cyan-bright);
+  font-family: var(--font-mono);
+  font-size: clamp(7px, 1.15vh, 9px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+
+.tutorial-hint .tutorial-text {
+  margin: 0 0 4px;
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.4vh, 11px);
+  line-height: 1.35;
+}
+
+.tutorial-hint .tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+.tutorial-hint button {
+  pointer-events: auto;
+}
+
+#tutorial-next {
+  min-height: 44px;
+  padding: 7px 16px;
+  font-size: clamp(10px, 1.45vh, 12px);
+}
+
+.tutorial-skip-link {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.2vh, 10px);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tutorial-skip-link:hover {
+  color: var(--gold-hot);
+}
+
+/* Рука на шаге выбора карты. */
+#hand-wrap.tutorial-hand {
+  border-radius: 5px;
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  animation: tutorial-glow 1.6s ease-in-out infinite;
+}
+
+#hand .card.tutorial-card {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px rgba(255, 201, 60, 0.35),
+    0 0 18px rgba(255, 201, 60, 0.45);
+}
+
+@keyframes tutorial-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 201, 60, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(255, 201, 60, 0.2),
+      0 0 22px rgba(255, 201, 60, 0.26);
+  }
+}
+
+/* Модальные экраны обучения. */
+.tutorial-screen {
+  z-index: 16;
+}
+
+.tutorial-screen--top {
+  z-index: 17;
+}
+
+.tutorial-card {
+  width: min(94%, 460px);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(12px, 2.4vh, 22px) clamp(14px, 3vw, 26px);
+  text-align: center;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.55));
+}
+
+.tutorial-card h2 {
+  margin: 2px 0 6px;
+  color: var(--gold-hot);
+  font-size: clamp(20px, 3.4vh, 30px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px rgba(255, 201, 60, 0.35);
+}
+
+.tutorial-card[data-result="loss"] h2 {
+  color: var(--rust-bright);
+  text-shadow: 0 0 16px rgba(255, 138, 76, 0.3);
+}
+
+.tutorial-text {
+  margin: 0 auto 8px;
+  max-width: 390px;
+  color: var(--ink-dim);
+  font-size: clamp(11px, 1.7vh, 14px);
+  line-height: 1.45;
+}
+
+.tutorial-note {
+  margin: 6px 0 10px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.35vh, 11px);
+  line-height: 1.4;
+}
+
+.tutorial-icon {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto clamp(4px, 1vh, 10px);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 900;
+  box-shadow:
+    0 0 18px rgba(255, 201, 60, 0.28),
+    inset 0 0 12px rgba(255, 201, 60, 0.12);
+}
+
+.tutorial-icon--quiet {
+  border-color: var(--rust-bright);
+  color: var(--rust-bright);
+  box-shadow:
+    0 0 18px rgba(255, 138, 76, 0.28),
+    inset 0 0 12px rgba(255, 138, 76, 0.12);
+}
+
+.tutorial-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.tutorial-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgba(124, 247, 228, 0.18);
+  border-radius: 2px;
+  background: rgba(2, 9, 12, 0.5);
+  color: var(--ink);
+  font-size: clamp(10px, 1.5vh, 12px);
+  font-weight: 700;
+}
+
+.tutorial-steps li span {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tutorial-actions .primary,
+.tutorial-actions .secondary {
+  min-height: 44px;
+  padding: 9px 18px;
+  font-size: clamp(11px, 1.65vh, 13px);
+}
+
+.tutorial-reward {
+  display: inline-block;
+  margin: 4px auto 2px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-gold);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(58, 43, 8, 0.8), rgba(20, 14, 3, 0.86)),
+    #1d1605;
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: clamp(18px, 3.2vh, 26px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 0 0 1px rgba(255, 242, 200, 0.18),
+    0 0 20px rgba(255, 201, 60, 0.24);
+}
+
+.tutorial-reward[hidden] {
+  display: none;
+}
+
+.tutorial-danger {
+  border-color: rgba(255, 124, 110, 0.6);
+  color: #ffd8d3;
+}
+
+.tutorial-danger:hover {
+  border-color: var(--danger);
+  color: #fff0ee;
+}
+
+#tutorial-next:focus,
+.tutorial-skip-link:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-height: 420px) {
+  .tutorial-card {
+    padding: 10px 14px;
+  }
+
+  .tutorial-card h2 {
+    font-size: clamp(17px, 3vh, 24px);
+    margin-bottom: 4px;
+  }
+
+  .tutorial-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .tutorial-text {
+    margin-bottom: 5px;
+    font-size: clamp(10px, 1.5vh, 12px);
+  }
+
+  .tutorial-steps li {
+    padding: 2px 6px;
+  }
+
+  .tutorial-actions {
+    margin-top: 6px;
+  }
+
+  .tutorial-hint {
+    width: min(72%, 304px);
+    padding: 6px 10px 7px;
+  }
+}
+
+@media (max-height: 340px) {
+  .tutorial-card .panel-kicker {
+    display: none;
+  }
+
+  .tutorial-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .tutorial-steps li {
+    padding: 2px 4px;
+    font-size: 9px;
+  }
+
+  .tutorial-steps li span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-tower,
+  #hand-wrap.tutorial-hand {
+    animation: none;
+  }
+
+  .tutorial-zone,
+  .tutorial-hint,
+  .tutorial-skip-link {
+    transition: none;
+  }
+}
+

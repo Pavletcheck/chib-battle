@@ -16,6 +16,23 @@
     <div id="stage">
       <canvas id="game" width="640" height="360" role="img" aria-label="Арена 32 на 18 тайлов: игрок слева, враг справа"></canvas>
 
+      <div id="tutorial-arena" class="tutorial-arena hidden" aria-hidden="true">
+        <div id="tutorial-zone" class="tutorial-zone"></div>
+        <div id="tutorial-towers" class="tutorial-towers"></div>
+      </div>
+
+      <div id="tutorial-layer" class="tutorial-layer hidden">
+        <section id="tutorial-hint" class="tutorial-hint chib-panel" role="region" aria-label="Подсказка обучения">
+          <p class="tutorial-kicker">ОБУЧЕНИЕ · ШАГ <span id="tutorial-step-index">1</span> ИЗ 3</p>
+          <h2 id="tutorial-hint-title">Выбери карту</h2>
+          <p id="tutorial-hint-text" class="tutorial-text" aria-live="polite">Возьми «Слэма» в руке.</p>
+          <div class="tutorial-actions">
+            <button id="tutorial-next" class="primary" type="button">Дальше</button>
+            <button id="tutorial-skip-btn" class="tutorial-skip-link" type="button">Пропустить</button>
+          </div>
+        </section>
+      </div>
+
       <div id="toast" role="status" aria-live="polite"></div>
 
       <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
@@ -210,6 +227,9 @@
             Магазин
             <span id="shop-badge" class="nav-badge" aria-hidden="true" hidden>0</span>
           </button>
+          <button id="tutorial-btn" class="secondary nav-btn" type="button" aria-label="Туториал: пройти обучение">
+            Туториал
+          </button>
         </div>
         <p class="hint">Выбери карту внизу и коснись своей половины арены. Заклинание ставится в любую точку. Земные юниты переходят разлом только по мостам.</p>
       </div>
@@ -333,6 +353,52 @@
           <p id="shop-buffs" class="shop-buffs" aria-live="polite"></p>
           <div id="shop-list" class="shop-list" aria-label="Офферы дня"></div>
           <p id="shop-date" class="meta-note"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tutorial-intro" class="screen tutorial-screen hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-intro-title" aria-describedby="tutorial-intro-text">
+      <div class="tutorial-card chib-panel">
+        <div class="state-icon tutorial-icon" aria-hidden="true">5</div>
+        <p class="panel-kicker">CHIB ARENA · ПЕРВЫЙ ЗАПУСК</p>
+        <h2 id="tutorial-intro-title">Первые 5 минут</h2>
+        <p id="tutorial-intro-text" class="tutorial-text">Короткое обучение: выбери карту, поставь её на свою половину и снеси вражескую башню.</p>
+        <ol class="tutorial-steps">
+          <li><span aria-hidden="true">1</span>Выбери карту</li>
+          <li><span aria-hidden="true">2</span>Поставь на свою половину</li>
+          <li><span aria-hidden="true">3</span>Снеси башню</li>
+        </ol>
+        <p class="tutorial-note">Победа в первом бою принесёт 100 монет.</p>
+        <div class="tutorial-actions">
+          <button id="tutorial-start" class="primary" type="button">Начать</button>
+          <button id="tutorial-intro-skip" class="secondary" type="button">Пропустить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tutorial-skip-screen" class="screen tutorial-screen tutorial-screen--top hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-skip-title" aria-describedby="tutorial-skip-text">
+      <div class="tutorial-card chib-panel">
+        <div class="state-icon tutorial-icon tutorial-icon--quiet" aria-hidden="true">!</div>
+        <p class="panel-kicker">CHIB ARENA · ОБУЧЕНИЕ</p>
+        <h2 id="tutorial-skip-title">Пропустить обучение?</h2>
+        <p id="tutorial-skip-text" class="tutorial-text">Подсказки закроются, а 100 монет за первый бой останутся недоступны. Вернуться можно кнопкой «Туториал».</p>
+        <div class="tutorial-actions">
+          <button id="tutorial-skip-confirm" class="secondary tutorial-danger" type="button">Пропустить</button>
+          <button id="tutorial-skip-cancel" class="primary" type="button">Остаться</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tutorial-result" class="screen tutorial-screen hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-result-title" aria-describedby="tutorial-result-text">
+      <div class="tutorial-card chib-panel" data-result="win">
+        <p id="tutorial-result-kicker" class="panel-kicker">CHIB ARENA · ПЕРВЫЙ БОЙ</p>
+        <h2 id="tutorial-result-title">Победа!</h2>
+        <p id="tutorial-result-text" class="tutorial-text"></p>
+        <p id="tutorial-result-reward" class="tutorial-reward" hidden>+100 монет</p>
+        <p id="tutorial-result-note" class="tutorial-note"></p>
+        <div class="tutorial-actions">
+          <button id="tutorial-result-menu" class="primary" type="button">В меню</button>
+          <button id="tutorial-result-again" class="secondary" type="button">Ещё бой</button>
         </div>
       </div>
     </div>
