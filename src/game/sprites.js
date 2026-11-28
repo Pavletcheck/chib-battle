@@ -245,9 +245,9 @@ export class SpriteLibrary {
   constructor({
     manifestUrl = DEFAULT_SPRITE_MANIFEST,
     baseUrl = null,
-    // 12 атласов — около 3,4 МБ. 5 с не хватает на медленном мобильном канале:
-    // часть PNG успевала отвалиться по таймауту, и HUD показывал иконки вместо портретов.
-    timeout = 15000,
+    // 12 атласов — около 3,4 МБ. На медленном мобильном канале загрузка может
+    // идти дольше 5 с; меню её не ждёт, поэтому таймаут запасной, не блокирующий.
+    timeout = 30000,
     fetchImpl = null,
     imageLoader = null,
   } = {}) {
@@ -257,6 +257,9 @@ export class SpriteLibrary {
       fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     this.imageLoader = imageLoader || loadImageElement;
     this.assets = new Map();
+    // Растёт с каждым загруженным атласом: HUD по нему понимает, что пора
+    // перерисовать руку и заменить иконки на портреты без перезагрузки страницы.
+    this.revision = 0;
     this.failures = [];
     this.errors = [];
     this.ok = false;
@@ -306,6 +309,7 @@ export class SpriteLibrary {
           asset.ready = Boolean(asset.image);
           if (!asset.ready) throw new Error(`пустое изображение: ${asset.url}`);
           this.assets.set(asset.id, asset);
+          this.revision += 1;
         } catch (error) {
           asset.error = error instanceof Error ? error.message : String(error);
           this.failures.push({ id: asset.id, url: asset.url, error: asset.error });

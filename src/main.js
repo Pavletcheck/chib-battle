@@ -230,14 +230,14 @@ async function boot() {
 
   try {
     sprites = new SpriteLibrary();
-    const [raw] = await Promise.all([
-      loadGameData('./src/data/'),
-      // Ошибка спрайтов не должна останавливать игру: остаётся primitive fallback.
-      sprites.load().catch((error) => {
-        console.warn('Спрайты недоступны, используется fallback:', error);
-        return null;
-      }),
-    ]);
+    // Атласы грузятся в фоне: меню не ждёт 3,4 МБ PNG. HUD перерисует руку,
+    // когда SpriteLibrary.revision вырастет; до этого остаются иконки-заглушки.
+    // Ошибка спрайтов не должна останавливать игру: остаётся primitive fallback.
+    sprites.load().catch((error) => {
+      console.warn('Спрайты недоступны, используется fallback:', error);
+      return null;
+    });
+    const raw = await loadGameData('./src/data/');
     world = createRuntimeData(raw);
     setWorld(world);
   } catch (error) {

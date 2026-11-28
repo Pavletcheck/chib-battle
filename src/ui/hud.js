@@ -125,6 +125,7 @@ export class HUD {
     this.selectedIndex = null;
     this.paused = false;
     this.handSignature = '';
+    this.spriteRevision = -1;
     this.pauseTrap = null;
     this.resultTrap = null;
 
@@ -248,6 +249,14 @@ export class HUD {
 
   renderHand() {
     if (!this.battle) return;
+
+    // Атласы догружаются в фоне: как только появился новый спрайт, пересобираем
+    // руку, чтобы заменить иконки на портреты без ожидания следующего цикла колоды.
+    const spriteRevision = this.sprites?.revision ?? 0;
+    if (spriteRevision !== this.spriteRevision) {
+      this.spriteRevision = spriteRevision;
+      this.handSignature = '';
+    }
 
     const signature = `${this.battle.hand.join('|')}>${this.battle.nextCardId}`;
     if (signature !== this.handSignature) {
