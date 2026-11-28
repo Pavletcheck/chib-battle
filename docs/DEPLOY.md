@@ -1,8 +1,49 @@
 # DEPLOY — CHIB Battle на GitHub Pages
 
 **Дата:** 28.11.2026  
-**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; мета-слой 2 (арены, задания дня со стриком, магазин, бустеры, сейв v3) в проде.  
-**Актуальный runtime-коммит:** `062720813a6ed527ea22e89a1d23442ad932ddc5` (`0627208`, мета-слой 2 и сейв v3).
+**Статус:** опубликовано, сборка Pages успешна, сайт отвечает 200; туториал первого запуска и сейв v4 в проде.  
+**Актуальный runtime-коммит:** `e27c2726b30225d75bb083cace79e5923e12bdbc` (`e27c272`, туториал и онбординг, сейв v4).
+
+## Обновление 28.11.2026 — туториал и онбординг, сейв v4
+
+| Параметр | Значение |
+|---|---|
+| Runtime-коммит | `e27c2726b30225d75bb083cace79e5923e12bdbc` (`e27c272`) |
+| Сообщение | `feat: tutorial and onboarding` |
+| Родитель | `5e81d32` |
+| Push | `origin/main`, fast-forward `5e81d32..e27c272`, без force |
+| Сборка Pages | `built`, ошибок нет (28,5 с, build `1411488807`) |
+| Pages URL | <https://pavletcheck.github.io/chib-battle/> |
+
+**Что вошло:**
+
+- `src/meta/tutorial.js` — состояние туториала в сейве v4: шаги `select-card` → `deploy` → `destroy-tower` → `done`, флаг `skipped`, однократная награда `rewardClaimed` (+100 монет), конфиг учебного боя (фиксированные рука и колода, ослабленные башни, пассивный старт противника).
+- `src/ui/tutorial.js` — интро «Первые 5 минут», подсказки по шагам, подсветка руки и половин арены, маркеры башен, подтверждение пропуска, экран победы с наградой и повтор без второй награды; focus-trap и Escape.
+- `src/meta/profile.js`, `src/platform/storage.js` — сейв v4 `chib-battle.save.v4`, миграция v3/v2/v1 → v4, нормализация и безопасный дефолт для повреждённого JSON.
+- `src/game/battle.js`, `src/game/ai.js` — режим учебного боя без изменения статов, баланса и правил обычного боя.
+- `src/main.js`, `src/ui/metaScreens.js`, `index.html`, `src/styles.css` — проводка интро, подсказок, результата и кнопки повтора; адаптив под 640×360 и 812×375.
+- `docs/TUTORIAL_CORE.md`, `docs/TUTORIAL_UI.md` — контракт сейва v4, шаги, экраны и проверки.
+
+**Проверки перед push:**
+
+- `node --check` для `src/game/ai.js`, `src/game/battle.js`, `src/main.js`, `src/meta/profile.js`, `src/meta/tutorial.js`, `src/platform/storage.js`, `src/ui/metaScreens.js`, `src/ui/tutorial.js` — 0 ошибок.
+- `cards.json`, `balance.json`, `arena.json` парсятся; `validateGameData()` — OK, 12 карт.
+- `node tools/meta/test_profile.js` — **93 OK, 0 FAIL**.
+- `node tools/meta/test_retention.js` — **164 OK, 0 FAIL**.
+- `node tools/meta/test_tutorial.js` — **97 OK, 0 FAIL**.
+- `node src/game/headlessTest.js` — **62 OK, 0 FAIL**.
+- Локальный `http://localhost:8001/`: все runtime-файлы 200, 0 × 404, 0 ошибок консоли.
+- Headless Chrome (CDP) на 640×360 и 812×375 — **147/147 проверок**: первый запуск и интро, старт, три шага, победа и +100, сохранение v4, повтор без второй награды, пропуск с подтверждением, reload, обычный бой без подсказок; 0 ошибок консоли, 0 HTTP ≥ 400.
+
+**Проверки после deploy:**
+
+- Build `e27c272` — `built`, 28,5 с, ошибок нет.
+- `Invoke-WebRequest` для `/`, `/index.html`, `/src/main.js`, `/src/styles.css`, `/src/game/ai.js`, `/src/game/battle.js`, `/src/meta/profile.js`, `/src/meta/tutorial.js`, `/src/platform/storage.js`, `/src/ui/metaScreens.js`, `/src/ui/tutorial.js`, `/src/data/cards.json`, `/.nojekyll` — все **200**, размеры совпадают с локальными.
+- Headless Chrome на <https://pavletcheck.github.io/chib-battle/> на 640×360 и 812×375 — **47/47 проверок**: интро на первом запуске, старт, три шага, сейв v4, повтор, подтверждение и отмена пропуска, reload, повторный запуск, обычный бой без подсказок; 0 ошибок консоли, 0 × 404.
+- Force-push не использовался.
+
+**Что не вошло (осознанно):** `assets/models/**`, `tools/**`, `assets/references/**`, `REF/`, `assets/backgrounds/**`, скриншоты, временные файлы и сопутствующие отчёты. Статы, баланс и правила обычного боя не менялись.
+
 
 ## Обновление 28.11.2026 — мета-слой 2: арены, задания, магазин, бустеры
 
