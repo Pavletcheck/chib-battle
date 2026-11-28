@@ -1,19 +1,24 @@
 /**
  * Локальное сохранение CHIB Battle.
  *
- * v2 — единственный актуальный формат. Старый ключ v1 читается только для
- * миграции: статистика и кубки переносятся, после успешной записи v2 старый
- * ключ удаляется. Битый JSON никогда не роняет игру — возвращается дефолт.
+ * v3 — единственный актуальный формат. Старые ключи v2 и v1 читаются только
+ * для миграции: профиль (монеты, кубки, карты, колода, статистика) переносится
+ * без потери, блок meta создаётся дефолтным. После успешной записи v3 старые
+ * ключи удаляются. Битый JSON никогда не роняет игру — возвращается дефолт.
  */
 import {
   LEGACY_SAVE_KEY,
+  LEGACY_V1_SAVE_KEY,
   SAVE_KEY,
   createDefaultSave,
   normalizeSave,
   serializeSave,
 } from '../meta/profile.js';
 
-export { LEGACY_SAVE_KEY, SAVE_KEY };
+export { LEGACY_SAVE_KEY, LEGACY_V1_SAVE_KEY, SAVE_KEY };
+
+/** Порядок важен: сначала актуальный формат, затем v2, затем v1. */
+const READ_KEYS = [SAVE_KEY, LEGACY_SAVE_KEY, LEGACY_V1_SAVE_KEY];
 
 function getStorage() {
   try {
@@ -55,40 +60,40 @@ export function defaultSave(now = Date.now()) {
 }
 
 /**
- * Читает v2. Если v2 нет — мигрирует v1. Если v2 повреждён — пробует v1,
- * затем отдаёт безопасный дефолт.
+ * Читает v3. Если v3 нет или он повреждён — пробует v2, затем v1.
+ * Успешная миграция сразу пишется в v3, старые ключи удаляются.
  */
 export function loadLocal(storage = null, now = Date.now()) {
   const store = storage || getStorage();
   if (!store) return createDefaultSave(now);
 
-  const rawV2 = readText(store, SAVE_KEY);
-  if (rawV2 != null) {
-    try {
-      return normalizeSave(JSON.parse(rawV2), now);
-    } catch {
-      // Повреждённый v2: ниже попробуем v1, иначе вернём дефолт.
-    }
-  }
+  for (const key of READ_KEYS) {
+    const raw = readText(store, key);
+    if (raw == null) continue;
 
-  const rawV1 = readText(store, LEGACY_SAVE_KEY);
-  if (rawV1 != null) {
-    let migrated;
+    let loaded;
     try {
-      migrated = normalizeSave(JSON.parse(rawV1), now);
+      loaded = normalizeSave(JSON.parse(raw), now);
     } catch {
-      migrated = createDefaultSave(now);
+      // Повреждённый формат: пробуем следующий по старшинству ключ.
+      continue;
     }
 
-    const text = serializeSave(migrated, now);
-    if (writeText(store, SAVE_KEY, text)) removeKey(store, LEGACY_SAVE_KEY);
-    return migrated;
+    if (key !== SAVE_KEY) {
+      const text = serializeSave(loaded, now);
+      if (writeText(store, SAVE_KEY, text)) {
+        for (const legacyKey of READ_KEYS) {
+          if (legacyKey !== SAVE_KEY) removeKey(store, legacyKey);
+        }
+      }
+    }
+    return loaded;
   }
 
   return createDefaultSave(now);
 }
 
-/** Пишет v2 и обновляет lastSeen в переданном объекте. */
+/** Пишет v3 и обновляет lastSeen в переданном объекте. */
 export function saveLocal(save, storage = null, now = Date.now()) {
   const data = save && typeof save === 'object' ? save : createDefaultSave(now);
   data.lastSeen = now;

@@ -46,6 +46,10 @@
               <span>Бонус дня</span>
               <strong id="reward-bonus">+0</strong>
             </div>
+            <div class="reward-row reward-row--booster" id="reward-booster-row" hidden>
+              <span id="reward-booster-label">Бустер</span>
+              <strong id="reward-booster">+0</strong>
+            </div>
             <div class="reward-row">
               <span>Монеты</span>
               <strong id="reward-coins">+0</strong>
@@ -54,6 +58,14 @@
               <span>Кубки</span>
               <strong id="reward-trophies">+0</strong>
             </div>
+          </div>
+          <div class="reward-row reward-row--wide reward-row--arena" id="reward-arena-row" hidden>
+            <span id="reward-arena-label">Арена</span>
+            <strong id="reward-arena">—</strong>
+          </div>
+          <div class="reward-row reward-row--wide reward-row--quests" id="reward-quests-row" hidden>
+            <span>Задания</span>
+            <strong id="reward-quests">—</strong>
           </div>
           <p id="reward-balance" class="reward-balance"></p>
         </div>
@@ -95,7 +107,10 @@
 
       <div id="hand-wrap">
         <div id="hand" aria-label="Карты в руке"></div>
-        <div id="next-card" aria-live="polite">Далее: —</div>
+        <div class="hud-status-row">
+          <span id="battle-booster" class="battle-booster" role="status" aria-live="polite" hidden></span>
+          <div id="next-card" aria-live="polite">Далее: —</div>
+        </div>
       </div>
 
       <button id="hero-ability" class="ability no-hero" type="button" aria-label="Способность героя" title="Герой не развёрнут">★</button>
@@ -174,12 +189,27 @@
             </div>
           </dl>
           <p id="daily-hint" class="daily-hint">Сегодняшняя победа принесёт +100 монет</p>
+          <p id="menu-booster" class="booster-line" role="status" aria-live="polite" hidden></p>
         </section>
 
         <div class="menu-actions">
           <button id="play-btn" class="primary play-btn" type="button">В бой</button>
           <button id="deck-menu-btn" class="secondary" type="button">Колода</button>
           <button id="collection-btn" class="secondary" type="button">Коллекция</button>
+        </div>
+        <div class="menu-meta-nav" aria-label="Разделы прогресса">
+          <button id="arenas-btn" class="secondary nav-btn" type="button">
+            Арены
+            <span id="arenas-badge" class="nav-badge" aria-hidden="true" hidden>0</span>
+          </button>
+          <button id="quests-btn" class="secondary nav-btn" type="button">
+            Задания
+            <span id="quests-badge" class="nav-badge" aria-hidden="true" hidden>0</span>
+          </button>
+          <button id="shop-btn" class="secondary nav-btn" type="button">
+            Магазин
+            <span id="shop-badge" class="nav-badge" aria-hidden="true" hidden>0</span>
+          </button>
         </div>
         <p class="hint">Выбери карту внизу и коснись своей половины арены. Заклинание ставится в любую точку. Земные юниты переходят разлом только по мостам.</p>
       </div>
@@ -240,6 +270,70 @@
           <button id="deck-save" class="primary" type="button">Сохранить</button>
           <button id="deck-cancel" class="secondary" type="button">Отмена</button>
         </footer>
+      </div>
+    </div>
+    <div id="arenas" class="screen meta-screen hidden" role="dialog" aria-modal="true" aria-labelledby="arenas-title">
+      <div class="meta-card chib-panel">
+        <header class="meta-head">
+          <div class="meta-head-main">
+            <p class="panel-kicker">CHIB ARENA · ПРОГРЕСС</p>
+            <h2 id="arenas-title">Арены</h2>
+          </div>
+          <div class="meta-head-side">
+            <span class="meta-currency">
+              <span class="currency-icon" aria-hidden="true">◈</span>
+              <span id="arenas-coins-text">0 монет</span>
+            </span>
+            <button id="arenas-close" class="icon-btn" type="button" aria-label="Закрыть экран арен">✕</button>
+          </div>
+        </header>
+        <div class="meta-body">
+          <section id="arenas-progress" class="arena-progress" aria-label="Текущая арена и прогресс до следующей"></section>
+          <div id="arenas-list" class="arena-list" aria-label="Все арены"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="quests" class="screen meta-screen hidden" role="dialog" aria-modal="true" aria-labelledby="quests-title">
+      <div class="meta-card chib-panel">
+        <header class="meta-head">
+          <div class="meta-head-main">
+            <p class="panel-kicker">CHIB ARENA · ЕЖЕДНЕВНО</p>
+            <h2 id="quests-title">Задания дня</h2>
+          </div>
+          <div class="meta-head-side">
+            <span id="quests-streak" class="meta-count">Серия: 1 день</span>
+            <button id="quests-close" class="icon-btn" type="button" aria-label="Закрыть экран заданий">✕</button>
+          </div>
+        </header>
+        <div class="meta-body">
+          <div id="quests-bonus" class="quest-bonus" aria-live="polite"></div>
+          <div id="quests-list" class="quest-list" aria-label="Задания на сегодня"></div>
+          <p id="quests-date" class="meta-note"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="shop" class="screen meta-screen hidden" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="meta-card chib-panel">
+        <header class="meta-head">
+          <div class="meta-head-main">
+            <p class="panel-kicker">CHIB ARENA · ВИТРИНА</p>
+            <h2 id="shop-title">Магазин</h2>
+          </div>
+          <div class="meta-head-side">
+            <span class="meta-currency">
+              <span class="currency-icon" aria-hidden="true">◈</span>
+              <span id="shop-coins-text">0 монет</span>
+            </span>
+            <button id="shop-close" class="icon-btn" type="button" aria-label="Закрыть магазин">✕</button>
+          </div>
+        </header>
+        <div class="meta-body">
+          <p id="shop-buffs" class="shop-buffs" aria-live="polite"></p>
+          <div id="shop-list" class="shop-list" aria-label="Офферы дня"></div>
+          <p id="shop-date" class="meta-note"></p>
+        </div>
       </div>
     </div>
   </div>

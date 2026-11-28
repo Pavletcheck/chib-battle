@@ -80,6 +80,7 @@ export class HUD {
     resumeButtonEl,
     pauseMenuButtonEl,
     deckButtonEl,
+    getBuffs,
     sprites,
     onRestart,
     onHeroAbility,
@@ -104,13 +105,23 @@ export class HUD {
     this.resumeButtonEl = resumeButtonEl;
     this.pauseMenuButtonEl = pauseMenuButtonEl;
     this.deckButtonEl = deckButtonEl;
+    this.getBuffs = getBuffs || null;
+    this.boosterEl = document.getElementById('battle-booster') || null;
     this.againButtonEl = document.getElementById('again-btn') || null;
     this.rewardEl = document.getElementById('banner-reward');
     this.rewardBaseEl = document.getElementById('reward-base');
     this.rewardBonusRowEl = document.getElementById('reward-bonus-row');
     this.rewardBonusEl = document.getElementById('reward-bonus');
+    this.rewardBoosterRowEl = document.getElementById('reward-booster-row');
+    this.rewardBoosterLabelEl = document.getElementById('reward-booster-label');
+    this.rewardBoosterEl = document.getElementById('reward-booster');
     this.rewardCoinsEl = document.getElementById('reward-coins');
     this.rewardTrophiesEl = document.getElementById('reward-trophies');
+    this.rewardArenaRowEl = document.getElementById('reward-arena-row');
+    this.rewardArenaLabelEl = document.getElementById('reward-arena-label');
+    this.rewardArenaEl = document.getElementById('reward-arena');
+    this.rewardQuestsRowEl = document.getElementById('reward-quests-row');
+    this.rewardQuestsEl = document.getElementById('reward-quests');
     this.rewardBalanceEl = document.getElementById('reward-balance');
     this.bottomEl = pauseButtonEl?.closest('#bottom') || null;
     this.sprites = sprites || null;
@@ -144,6 +155,7 @@ export class HUD {
     this.lastOvertime = false;
     this.lastCrowns = '';
     this.lastHeroSignature = '';
+    this.lastBoosterSignature = null;
     this.toastTimer = 0;
 
     this.againButtonEl?.addEventListener('click', () => {
@@ -183,8 +195,10 @@ export class HUD {
     this.lastOvertime = false;
     this.lastCrowns = '';
     this.lastHeroSignature = '';
+    this.lastBoosterSignature = null;
     this.setPaused(false);
     this.renderHand();
+    this.renderBooster();
     this.focusBattleStart();
   }
 
@@ -403,6 +417,43 @@ export class HUD {
     setSide(this.enemyCrownsEl, this.enemyCrownPips, this.enemyCrownValue, enemy, 'врага');
   }
 
+  /**
+   * Бустер в бою: напоминание до победы. После победы recordBattle
+   * списывает баф, и main.js вызывает renderBooster() ещё раз.
+   */
+  renderBooster() {
+    if (!this.boosterEl) return;
+
+    let buffs = { doubleCoins: false, coinSurge: false };
+    try {
+      buffs = this.getBuffs?.() || buffs;
+    } catch {
+      // Индикатор не должен ломать бой.
+    }
+
+    const parts = [];
+    if (buffs.doubleCoins) parts.push('×2 монеты');
+    if (buffs.coinSurge) parts.push('+75 монет');
+    const signature = parts.join('|');
+
+    if (signature === this.lastBoosterSignature) return;
+    this.lastBoosterSignature = signature;
+
+    if (parts.length === 0) {
+      this.boosterEl.hidden = true;
+      this.boosterEl.textContent = '';
+      return;
+    }
+
+    this.boosterEl.hidden = false;
+    this.boosterEl.textContent = `Бустер: ${parts.join(' · ')}`;
+    this.boosterEl.title = 'Следующая победа усилит награду';
+    this.boosterEl.setAttribute(
+      'aria-label',
+      `Активный бустер на следующую победу: ${parts.join(' и ')}`,
+    );
+  }
+
   updateHeroAbility() {
     if (!this.heroAbilityEl || !this.battle) return;
 
@@ -480,9 +531,11 @@ export class HUD {
       this.lastCrowns = crowns;
       this.renderCrowns(this.battle.crowns.player, this.battle.crowns.enemy);
     }
+
+    this.renderBooster();
   }
 
-  /** Разбивка награды на экране результата: база, бонус дня, итоги и баланс. */
+  /** Разбивка награды: база, бонус дня, бустер, итоги, арена и задания. */
   renderReward(reward) {
     if (!this.rewardEl) return;
     if (!reward || !reward.ok) {
@@ -498,6 +551,56 @@ export class HUD {
     if (this.rewardBonusEl) {
       this.rewardBonusEl.textContent = signed(reward.firstWin ? reward.firstWinBonus : 0);
     }
+
+    const boosters = Array.isArray(reward.boosters) ? reward.boosters : [];
+    if (this.rewardBoosterRowEl) {
+      this.rewardBoosterRowEl.hidden = !(reward.boosterBonus > 0);
+    }
+    if (this.rewardBoosterLabelEl && reward.boosterBonus > 0) {
+      const labels = boosters.map((booster) =>
+        booster.id === 'double-coins' ? 'Бустер ×2' : 'Бустер +75',
+      );
+      this.rewardBoosterLabelEl.textContent =
+        labels.length > 0 ? labels.join(' + ') : 'Бустер';
+    }
+    if (this.rewardBoosterEl) {
+      this.rewardBoosterEl.textContent = signed(reward.boosterBonus || 0);
+    }
+
+    const arena = reward.arena;
+    if (this.rewardArenaRowEl) {
+      this.rewardArenaRowEl.hidden = !arena?.current;
+    }
+    if (arena?.current) {
+      if (this.rewardArenaLabelEl) {
+        this.rewardArenaLabelEl.textContent = arena.changed ? 'Новая арена' : 'Арена';
+      }
+      if (this.rewardArenaEl) {
+        const claim = arena.canClaim?.[0];
+        this.rewardArenaEl.textContent =
+          arena.current.name + (claim ? ` · заберите +${claim.reward}` : '');
+      }
+    }
+
+    if (this.rewardQuestsRowEl) {
+      const quests = reward.quests?.quests || [];
+      this.rewardQuestsRowEl.hidden = quests.length === 0;
+      if (this.rewardQuestsEl && quests.length > 0) {
+        const short = {
+          'win-1': 'Победа',
+          'play-3': 'Бои',
+          'earn-150': 'Монеты',
+        };
+        const parts = quests.map(
+          (quest) =>
+            `${short[quest.id] || quest.title} ${quest.progress}/${quest.target}`,
+        );
+        const ready = quests.filter((quest) => quest.completed && !quest.claimed).length;
+        this.rewardQuestsEl.textContent =
+          parts.join(' · ') + (ready > 0 ? ` · награда: ${ready}` : '');
+      }
+    }
+
     if (this.rewardBalanceEl) {
       this.rewardBalanceEl.textContent =
         `Баланс: ${reward.coinsAfter} монет · ${reward.trophiesAfter} кубков`;

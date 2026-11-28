@@ -3,83 +3,101 @@
  *
  * Здесь нет DOM, localStorage и обращения к сети: это чистые функции, которые
  * одинаково работают в браузере и в Node (tools/meta/test_profile.js).
- * Сейв v2 — единственный источник правды:
+ * Сейв v3 — единственный источник правды:
  *
  *   {
- *     version: 2,
+ *     version: 3,
  *     lastSeen: <ms>,
  *     profile: {
  *       name, coins, trophies, wins, losses, draws,
  *       ownedCards, deck, firstWinDate, createdAt
+ *     },
+ *     meta: {
+ *       arenas: { claimed: [] },
+ *       quests: { date, progress, claimed, streak, maxStreak, bonusPaid, bonus },
+ *       shop: { date, offers },
+ *       buffs: { doubleCoins, coinSurge }
  *     }
  *   }
  *
+ * Арены, задания и магазин живут в retention.js; общие константы — в core.js.
  * Все мутирующие функции принимают объект сейва и меняют его на месте;
  * вызывающая сторона сама решает, когда писать сейв на диск.
  */
 
-export const SAVE_VERSION = 2;
-export const SAVE_KEY = 'chib-battle.save.v2';
-export const LEGACY_SAVE_KEY = 'chib-battle.save.v1';
+import {
+  CARD_IDS,
+  DECK_SIZE,
+  DEFAULT_PLAYER_NAME,
+  HERO_CARD_IDS,
+  LOCKED_CARDS,
+  REWARDS,
+  SAVE_VERSION,
+  STARTER_CARDS,
+  clampInt,
+  isDateKey,
+  localDateKey,
+} from './core.js';
+import {
+  advanceQuestProgress,
+  consumeWinBoosters,
+  createDefaultMeta,
+  getArena,
+  getArenaState,
+  normalizeMeta,
+} from './retention.js';
 
-export const DECK_SIZE = 8;
+export {
+  CARD_IDS,
+  DECK_SIZE,
+  DEFAULT_PLAYER_NAME,
+  HERO_CARD_IDS,
+  LEGACY_SAVE_KEY,
+  LEGACY_V1_SAVE_KEY,
+  LOCKED_CARDS,
+  REWARDS,
+  SAVE_KEY,
+  SAVE_VERSION,
+  STARTER_CARDS,
+  clampInt,
+  isDateKey,
+  localDateKey,
+  shiftDateKey,
+} from './core.js';
 
-/** Порядок совпадает с src/data/cards.json. */
-export const CARD_IDS = Object.freeze([
-  'knight',
-  'archer',
-  'goblins',
-  'giant',
-  'glasswing',
-  'riveter',
-  'saltSquall',
-  'thunderstrike',
-  'saltVeil',
-  'lightningRod',
-  'saltWell',
-  'lighthouseKeeper',
-]);
-
-/** Стартовое владение: ровно 8 карт, из них можно собрать валидную колоду. */
-export const STARTER_CARDS = Object.freeze([
-  'knight',
-  'archer',
-  'goblins',
-  'giant',
-  'glasswing',
-  'riveter',
-  'saltSquall',
-  'lightningRod',
-]);
-
-/** Закрытые карты и цена открытия в монетах. */
-export const LOCKED_CARDS = Object.freeze({
-  saltVeil: 200,
-  thunderstrike: 300,
-  saltWell: 250,
-  lighthouseKeeper: 500,
-});
-
-/** Запасной список героев, если каталог карт не передан в валидатор. */
-export const HERO_CARD_IDS = Object.freeze(['lighthouseKeeper']);
-
-export const DEFAULT_PLAYER_NAME = 'Игрок';
-
-/** Экономика боя. Кубки за поражение не опускают счётчик ниже нуля. */
-export const REWARDS = Object.freeze({
-  win: Object.freeze({ coins: 50, trophies: 30 }),
-  draw: Object.freeze({ coins: 20, trophies: 0 }),
-  loss: Object.freeze({ coins: 10, trophies: -20 }),
-  firstWinBonus: 100,
-});
-
-const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function clampInt(value, fallback = 0, min = 0) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return fallback;
-  return Math.max(min, Math.floor(number));
-}
+export {
+  ARENAS,
+  BOOSTER_IDS,
+  CARD_DISCOUNT,
+  COIN_SURGE_BONUS,
+  COIN_SURGE_PRICE,
+  DAILY_CHEST_COINS,
+  DOUBLE_COINS_PRICE,
+  OFFER_TYPES,
+  QUESTS,
+  QUEST_BONUS_CAP,
+  QUEST_BONUS_STEP,
+  SHOP_OFFER_COUNT,
+  STREAK_MAX,
+  advanceQuestProgress,
+  buyOffer,
+  claimArenaReward,
+  claimQuest,
+  createDefaultMeta,
+  createDefaultQuestState,
+  createShopOffers,
+  ensureDailyQuests,
+  getArena,
+  getArenaState,
+  getBuffs,
+  getDailyOffers,
+  getQuestBoard,
+  nextArenaReward,
+  normalizeMeta,
+  pickDailyCard,
+  streakBonus,
+  trophiesToNextArena,
+} from './retention.js';
 
 function safeString(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -91,16 +109,6 @@ function safeIsoDate(value, fallback) {
     if (Number.isFinite(time)) return new Date(time).toISOString();
   }
   return fallback;
-}
-
-/** Локальная дата в формате YYYY-MM-DD: день победы считается по часам игрока. */
-export function localDateKey(value = Date.now()) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 export function createDefaultProfile(now = Date.now()) {
@@ -123,6 +131,7 @@ export function createDefaultSave(now = Date.now()) {
     version: SAVE_VERSION,
     lastSeen: 0,
     profile: createDefaultProfile(now),
+    meta: createDefaultMeta(now),
   };
 }
 
@@ -180,10 +189,7 @@ function normalizeProfile(raw, now, fallback) {
     draws: clampInt(source.draws, fallback.draws),
     ownedCards: normalizeOwned(source.ownedCards, fallback.ownedCards),
     deck: [],
-    firstWinDate:
-      typeof source.firstWinDate === 'string' && DATE_KEY_RE.test(source.firstWinDate)
-        ? source.firstWinDate
-        : null,
+    firstWinDate: isDateKey(source.firstWinDate) ? source.firstWinDate : null,
     createdAt: safeIsoDate(source.createdAt, fallback.createdAt),
   };
 
@@ -197,7 +203,11 @@ function normalizeProfile(raw, now, fallback) {
   return profile;
 }
 
-/** Приводит любой вход к безопасному сейву v2. Никогда не бросает исключение. */
+/**
+ * Приводит любой вход к безопасному сейву v3. Никогда не бросает исключение.
+ * v2 сохраняет монеты, кубки, карты, колоду, статистику и firstWinDate;
+ * блок meta при первом запуске создаётся дефолтным.
+ */
 export function normalizeSave(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createDefaultSave(now);
@@ -210,6 +220,7 @@ export function normalizeSave(raw, now = Date.now()) {
 
   const save = createDefaultSave(now);
   save.profile = normalizeProfile(raw.profile, now, save.profile);
+  save.meta = normalizeMeta(raw.meta, now);
   save.lastSeen = clampInt(raw.lastSeen, 0);
   save.version = SAVE_VERSION;
   return save;
@@ -440,12 +451,13 @@ function resultKind(result) {
 }
 
 /**
- * Начисляет награду за бой и обновляет статистику профиля.
+ * Начисляет награду за бой и обновляет статистику, задания, арену и бустеры.
  * result: { win, draw } из Battle или строка 'win' | 'draw' | 'loss'.
  *
- * Возвращает сводку для экрана результата:
- * { ok, result, coins, coinsBase, trophies, firstWin, firstWinBonus,
- *   coinsBefore, coinsAfter, trophiesBefore, trophiesAfter, date }.
+ * Возвращает разбивку для экрана результата:
+ * { ok, result, coins, coinsBase, firstWin, firstWinBonus, boosterBonus,
+ *   boosters, trophies, arena, quests, coinsBefore, coinsAfter,
+ *   trophiesBefore, trophiesAfter, date }.
  */
 export function recordBattle(save, result, now = Date.now()) {
   const kind = resultKind(result);
@@ -460,7 +472,7 @@ export function recordBattle(save, result, now = Date.now()) {
   const coinsBefore = profile.coins;
   const trophiesBefore = profile.trophies;
 
-  let coinsBase = table.coins;
+  const coinsBase = table.coins;
   let trophies = table.trophies;
   let firstWin = false;
   let firstWinBonus = 0;
@@ -483,9 +495,34 @@ export function recordBattle(save, result, now = Date.now()) {
     trophies = Math.max(-trophiesBefore, table.trophies);
   }
 
-  const coins = coinsBase + firstWinBonus;
+  const arenaBefore = getArena(trophiesBefore);
+  const boosters = kind === 'win'
+    ? consumeWinBoosters(save, { coinsBase, firstWinBonus })
+    : { bonus: 0, applied: [] };
+  const boosterBonus = boosters.bonus;
+  const coins = coinsBase + firstWinBonus + boosterBonus;
+
   profile.coins = Math.max(0, coinsBefore + coins);
   profile.trophies = Math.max(0, trophiesBefore + trophies);
+
+  const quests = advanceQuestProgress(
+    save,
+    {
+      battles: 1,
+      wins: kind === 'win' ? 1 : 0,
+      coins,
+    },
+    now,
+  );
+
+  const arenaAfter = getArena(profile.trophies);
+  const arenaState = getArenaState(save);
+  const canClaim = arenaState.arenas
+    .filter((arena) => arena.canClaim)
+    .map((arena) => ({ id: arena.id, name: arena.name, reward: arena.reward }));
+  const reached = arenaState.arenas
+    .filter((arena) => arena.reached)
+    .map((arena) => arena.id);
 
   return {
     ok: true,
@@ -493,9 +530,20 @@ export function recordBattle(save, result, now = Date.now()) {
     date,
     coins,
     coinsBase,
-    trophies,
     firstWin,
     firstWinBonus,
+    boosterBonus,
+    boosters: boosters.applied,
+    trophies,
+    arena: {
+      previous: arenaBefore,
+      current: arenaAfter,
+      changed: arenaBefore.id !== arenaAfter.id,
+      reached,
+      canClaim,
+    },
+    quests,
+    questProgress: quests.quests,
     coinsBefore,
     coinsAfter: profile.coins,
     trophiesBefore,

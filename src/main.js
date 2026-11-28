@@ -13,7 +13,14 @@ import { initYandex, cloudLoad, cloudSave, showFullscreen } from './platform/yan
 import { loadLocal, saveLocal } from './platform/storage.js';
 import {
   REWARDS,
+  buyOffer,
+  claimArenaReward,
+  claimQuest,
   ensureValidDeck,
+  getArenaState,
+  getBuffs,
+  getDailyOffers,
+  getQuestBoard,
   normalizeSave,
   recordBattle,
   setDeck,
@@ -173,6 +180,9 @@ function onBattleEnd(result) {
   const reward = recordBattle(save, result);
 
   persistProfile({ saved: true });
+  // Бустер мог сгореть на победе: индикатор в бою обновляем сразу,
+  // не дожидаясь следующего кадра (loop уже остановлен).
+  hud?.renderBooster();
 
   // Последний кадр: победители успевают показать win-клип, если он есть.
   if (battle) renderer?.draw(battle, { celebrate: true });
@@ -251,6 +261,7 @@ async function boot() {
     resumeButtonEl: document.getElementById('resume-btn'),
     pauseMenuButtonEl: document.getElementById('pause-menu-btn'),
     deckButtonEl: document.getElementById('deck-btn'),
+    getBuffs: () => getBuffs(save),
     sprites,
     onRestart: () => startBattle(),
     onTogglePause: () => setPaused(!paused),
@@ -277,6 +288,21 @@ async function boot() {
     onSaveDeck: (deck) => {
       const result = setDeck(save, deck, world?.cardsById);
       if (result.saved) persistProfile({ saved: true });
+      return result;
+    },
+    onClaimArena: (arenaId) => {
+      const result = claimArenaReward(save, arenaId);
+      if (result.ok) persistProfile({ saved: true });
+      return result;
+    },
+    onClaimQuest: (questId) => {
+      const result = claimQuest(save, questId);
+      if (result.ok) persistProfile({ saved: true });
+      return result;
+    },
+    onBuyOffer: (offerId) => {
+      const result = buyOffer(save, offerId);
+      if (result.ok) persistProfile({ saved: true });
       return result;
     },
     showToast: (message, kind) => hud?.showToast(message, kind),
@@ -360,6 +386,9 @@ async function boot() {
       exitToMenu: returnToMenu,
       openCollection: () => metaScreens?.openCollection(document.getElementById('collection-btn')),
       openDeck: () => metaScreens?.openDeck(deckMenuBtn),
+      openArenas: () => metaScreens?.openArenas(document.getElementById('arenas-btn')),
+      openQuests: () => metaScreens?.openQuests(document.getElementById('quests-btn')),
+      openShop: () => metaScreens?.openShop(document.getElementById('shop-btn')),
       playCardById: (id, x, y, team = 'player') =>
         battle?.playCardById(id, x, y, team) || { ok: false, reason: 'Бой не запущен' },
       // Отладочная колода сохраняется как обычная: второго пути в бой нет.
@@ -390,6 +419,25 @@ async function boot() {
           const summary = recordBattle(save, result);
           if (summary.ok) persistProfile({ saved: true });
           return summary;
+        },
+        arenaState: () => getArenaState(save),
+        questBoard: () => getQuestBoard(save),
+        dailyOffers: () => getDailyOffers(save),
+        buffs: () => getBuffs(save),
+        claimArena: (arenaId) => {
+          const result = claimArenaReward(save, arenaId);
+          if (result.ok) persistProfile({ saved: true });
+          return result;
+        },
+        claimQuest: (questId) => {
+          const result = claimQuest(save, questId);
+          if (result.ok) persistProfile({ saved: true });
+          return result;
+        },
+        buyOffer: (offerId) => {
+          const result = buyOffer(save, offerId);
+          if (result.ok) persistProfile({ saved: true });
+          return result;
         },
       },
     };

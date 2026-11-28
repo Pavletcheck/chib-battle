@@ -2707,3 +2707,615 @@ body::before {
     transition: none;
   }
 }
+
+/* ================= Второй мета-слой: арены, задания, магазин ================= */
+
+/* ------- Меню: разделы, бейджи, бустер ------- */
+
+.menu-meta-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 1vw, 9px);
+  margin-top: clamp(5px, 1vw, 9px);
+}
+
+.nav-btn {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
+  font-size: clamp(11px, 1.7vh, 14px);
+}
+
+.nav-badge {
+  position: absolute;
+  top: -7px;
+  right: 2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #241a00;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold) 60%, #e8a50f);
+  color: #241a00;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow:
+    0 0 0 1px rgba(255, 242, 200, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.6),
+    0 0 10px rgba(255, 201, 60, 0.4);
+  pointer-events: none;
+}
+
+.nav-badge[hidden] {
+  display: none;
+}
+
+.booster-line {
+  margin: clamp(4px, 0.8vh, 6px) 0 0;
+  padding: 3px 7px;
+  border: 1px solid rgba(255, 201, 60, 0.42);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(58, 43, 8, 0.75), rgba(20, 14, 3, 0.8)),
+    #1d1605;
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.3vh, 10px);
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.booster-line::before {
+  content: "⚡ ";
+  color: var(--gold);
+}
+
+.booster-line[hidden] {
+  display: none;
+}
+
+/* ------- Общие карточки списков ------- */
+
+.arena-list,
+.quest-list,
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.9vh, 7px);
+}
+
+.card-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 10px;
+  padding: clamp(5px, 1.1vh, 8px) clamp(7px, 1.2vw, 10px);
+  border: 1px solid rgba(124, 247, 228, 0.2);
+  border-left: 3px solid rgba(124, 247, 228, 0.42);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(12, 33, 40, 0.72), rgba(3, 11, 15, 0.94)),
+    #08141a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.card-row--current {
+  border-color: rgba(255, 201, 60, 0.45);
+  border-left-color: var(--gold);
+  background:
+    linear-gradient(180deg, rgba(56, 42, 10, 0.5), rgba(4, 13, 17, 0.96)),
+    #08141a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 20px rgba(255, 201, 60, 0.07);
+}
+
+.card-row[data-state="claimed"],
+.card-row[data-state="purchased"] {
+  border-left-color: rgba(124, 247, 228, 0.24);
+}
+
+.card-row[data-state="locked"],
+.card-row[data-state="blocked"] {
+  border-left-color: rgba(255, 138, 76, 0.4);
+}
+
+.card-main {
+  min-width: 0;
+}
+
+.card-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 1px;
+  color: var(--cyan-bright);
+  font-family: var(--font-mono);
+  font-size: clamp(7px, 1.05vh, 8.5px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.card-current {
+  padding: 0 4px;
+  border: 1px solid rgba(255, 201, 60, 0.55);
+  border-radius: 2px;
+  color: var(--gold-hot);
+  font-size: clamp(6px, 0.9vh, 7px);
+  letter-spacing: 0.04em;
+}
+
+.card-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--salt);
+  font-size: clamp(12px, 1.95vh, 15px);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-meta {
+  margin: 1px 0 0;
+  color: var(--ink-dim);
+  font-size: clamp(8px, 1.3vh, 10.5px);
+  line-height: 1.3;
+}
+
+.card-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.card-reward {
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.45vh, 11px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.card-action {
+  min-height: 44px;
+  padding: 7px 12px;
+  font-size: clamp(9px, 1.4vh, 11px);
+  white-space: nowrap;
+}
+
+.card-action--disabled:disabled {
+  opacity: 1;
+  border-color: rgba(184, 205, 205, 0.24);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 4px, transparent 4px 9px),
+    linear-gradient(180deg, rgba(20, 32, 36, 0.9), rgba(5, 15, 20, 0.96));
+  color: var(--muted);
+  filter: none;
+}
+
+.card-status {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 5px;
+  overflow: hidden;
+  border: 1px solid rgba(124, 247, 228, 0.28);
+  border-radius: 2px;
+  background: rgba(2, 9, 12, 0.62);
+  color: var(--cyan-bright);
+  font-family: var(--font-mono);
+  font-size: clamp(7px, 1.05vh, 8.5px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-status--ready {
+  border-color: rgba(255, 201, 60, 0.55);
+  color: var(--gold-hot);
+}
+
+.card-status--done {
+  border-color: rgba(124, 247, 228, 0.45);
+  color: var(--cyan-bright);
+}
+
+.card-status--locked {
+  border-color: rgba(255, 138, 76, 0.42);
+  color: var(--rust-bright);
+}
+
+.card-status--info {
+  border-color: rgba(255, 201, 60, 0.4);
+  color: var(--gold-hot);
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.card-progress {
+  color: var(--cyan-bright);
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.25vh, 10px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ------- Арены ------- */
+
+.arena-progress {
+  margin: 0 0 clamp(5px, 1vh, 8px);
+  padding: clamp(6px, 1.2vh, 9px) clamp(8px, 1.3vw, 11px);
+  border: 1px solid rgba(255, 201, 60, 0.35);
+  border-radius: 3px;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255, 201, 60, 0.1), transparent 60%),
+    linear-gradient(180deg, rgba(14, 36, 44, 0.82), rgba(3, 11, 15, 0.96)),
+    #08141a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.arena-progress-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arena-progress-main {
+  min-width: 0;
+}
+
+.arena-progress-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--gold-hot);
+  font-size: clamp(14px, 2.2vh, 18px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-progress-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.25vh, 10px);
+  line-height: 1.3;
+}
+
+.arena-progress-value {
+  flex: 0 0 auto;
+  color: var(--cyan-bright);
+  font-weight: 900;
+}
+
+.arena-bar {
+  height: 7px;
+  margin-top: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(124, 247, 228, 0.24);
+  border-radius: 2px;
+  background: rgba(2, 9, 12, 0.86);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.arena-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), var(--cyan-bright) 62%, var(--gold));
+  box-shadow: 0 0 10px rgba(124, 247, 228, 0.4);
+}
+
+/* ------- Задания ------- */
+
+.quest-bonus {
+  margin: 0 0 clamp(5px, 1vh, 8px);
+  padding: clamp(5px, 1vh, 8px) clamp(8px, 1.3vw, 11px);
+  border: 1px solid rgba(255, 201, 60, 0.4);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(52, 39, 8, 0.6), rgba(8, 15, 18, 0.94)),
+    #08141a;
+}
+
+.quest-bonus-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.quest-bonus-label {
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: clamp(10px, 1.6vh, 12px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.quest-bonus-note {
+  margin: 2px 0 0;
+  color: var(--ink-dim);
+  font-size: clamp(8px, 1.25vh, 10px);
+  line-height: 1.35;
+}
+
+.quest-progress {
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(124, 247, 228, 0.22);
+  border-radius: 2px;
+  background: rgba(2, 9, 12, 0.86);
+}
+
+.quest-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), var(--cyan-bright));
+  box-shadow: 0 0 8px rgba(124, 247, 228, 0.35);
+  transition: width 0.18s ease;
+}
+
+.quest-card[data-state="completed"] .quest-progress i {
+  background: linear-gradient(90deg, #c58c10, var(--gold-hot));
+  box-shadow: 0 0 10px rgba(255, 201, 60, 0.42);
+}
+
+.quest-card[data-state="claimed"] .quest-progress i {
+  background: linear-gradient(90deg, var(--teal), rgba(124, 247, 228, 0.55));
+}
+
+.meta-note {
+  margin: clamp(5px, 1vh, 8px) 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: clamp(7.5px, 1.2vh, 9.5px);
+  line-height: 1.4;
+}
+
+/* ------- Магазин ------- */
+
+.shop-buffs {
+  margin: 0 0 clamp(5px, 1vh, 8px);
+  padding: 3px 7px;
+  border-left: 2px solid rgba(124, 247, 228, 0.32);
+  background: rgba(2, 9, 12, 0.5);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.25vh, 10px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.shop-buffs[data-active="true"] {
+  border-left-color: var(--gold);
+  color: var(--gold-hot);
+}
+
+.card-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin: 3px 0 0;
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.3vh, 10px);
+  line-height: 1.2;
+}
+
+.card-price strong {
+  color: var(--gold-hot);
+  font-size: clamp(10px, 1.6vh, 12px);
+  font-weight: 900;
+}
+
+.card-old {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.card-discount {
+  padding: 0 4px;
+  border: 1px solid rgba(255, 201, 60, 0.5);
+  border-radius: 2px;
+  color: var(--gold-hot);
+  font-size: clamp(7px, 1.05vh, 8px);
+  font-weight: 800;
+}
+
+/* ------- Бустер в бою и разбивка результата ------- */
+
+.hud-status-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hud-status-row #next-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.battle-booster {
+  flex: 0 1 auto;
+  max-width: 58%;
+  overflow: hidden;
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 201, 60, 0.5);
+  border-radius: 2px;
+  background: rgba(52, 39, 8, 0.72);
+  color: var(--gold-hot);
+  font-family: var(--font-mono);
+  font-size: clamp(7.5px, 1.2vh, 9.5px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.battle-booster[hidden] {
+  display: none;
+}
+
+.reward-row--booster {
+  border-color: rgba(255, 201, 60, 0.38);
+}
+
+.reward-row--booster strong {
+  color: var(--gold-hot);
+}
+
+.reward-row--wide {
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.reward-row--wide strong {
+  max-width: 66%;
+  font-size: clamp(78%, 1.15vh, 95%);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: right;
+  white-space: normal;
+}
+
+.reward-row--arena {
+  border-color: rgba(255, 201, 60, 0.32);
+}
+
+.reward-row--arena strong {
+  color: var(--gold-hot);
+}
+
+.reward-row--quests {
+  border-color: rgba(124, 247, 228, 0.28);
+}
+
+.reward-row--quests strong {
+  color: var(--cyan-bright);
+}
+
+.reward-row--arena[hidden],
+.reward-row--quests[hidden],
+.reward-row--booster[hidden] {
+  display: none;
+}
+
+/* ------- Фокус и адаптив новых элементов ------- */
+
+.nav-btn:focus,
+.card-action:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-height: 420px) {
+  .menu-meta-nav {
+    gap: 5px;
+    margin-top: 5px;
+  }
+
+  .menu-actions {
+    gap: 5px;
+  }
+
+  .menu-panel .hint {
+    display: none;
+  }
+
+  .profile-card {
+    margin-bottom: 5px;
+  }
+
+  .booster-line {
+    margin-top: 3px;
+    padding: 2px 6px;
+  }
+
+  .card-row {
+    padding: 4px 7px;
+    gap: 3px 8px;
+  }
+
+  .card-title {
+    font-size: clamp(11px, 1.75vh, 13px);
+  }
+
+  .card-meta {
+    font-size: clamp(7.5px, 1.2vh, 9.5px);
+  }
+
+  .card-action {
+    padding: 5px 9px;
+    font-size: clamp(8.5px, 1.3vh, 10px);
+  }
+
+  .arena-progress {
+    padding: 5px 7px;
+    margin-bottom: 4px;
+  }
+
+  .quest-bonus {
+    padding: 4px 7px;
+    margin-bottom: 4px;
+  }
+
+  .quest-bonus-note {
+    font-size: clamp(7.5px, 1.15vh, 9px);
+  }
+
+  .meta-note {
+    margin-top: 4px;
+  }
+
+  .shop-buffs {
+    margin-bottom: 4px;
+  }
+}
+
+@media (max-height: 340px) {
+  .menu-meta-nav .nav-btn {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-progress i,
+  .nav-btn,
+  .card-action {
+    transition: none;
+  }
+}
